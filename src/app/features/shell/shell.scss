@@ -1,16 +1,30 @@
+// Breakpoints, kept in step with the catalogue layouts:
+// compact < 600px (phones), medium 600-1023px (tablets, narrow windows), expanded >= 1024px.
 :host {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template: 'nav main' 1fr / 220px 1fr;
   height: 100%;
 }
 
 nav {
+  grid-area: nav;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  min-height: 0;
   padding: 1rem 0.75rem;
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  overflow-y: auto;
   border-right: 1px solid var(--border);
   background: var(--surface);
+}
+
+main {
+  grid-area: main;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding-right: env(safe-area-inset-right);
 }
 
 .brand {
@@ -24,93 +38,182 @@ nav {
 }
 
 a {
+  color: var(--text-muted);
+  text-decoration: none;
+
+  &.active {
+    color: var(--text);
+  }
+}
+
+.section {
   display: flex;
   gap: 0.75rem;
   padding: 0.6rem 0.75rem;
   border-radius: var(--radius);
-  color: var(--text-muted);
-  text-decoration: none;
-
-  &:hover {
-    background: var(--surface-hover);
-    color: var(--text);
-  }
 
   &.active {
     background: var(--accent-soft);
+  }
+}
+
+@media (hover: hover) {
+  a:hover {
     color: var(--text);
   }
 }
 
-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+.footer {
   margin-top: auto;
   padding: 0 0.75rem;
 }
 
-.account {
-  display: flex;
-  flex-direction: column;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-
-  strong {
-    color: var(--text);
-  }
+.topbar,
+.rail-account {
+  display: none;
 }
 
-.update {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 1px solid var(--accent);
+.account-link {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius);
-  font-size: 0.8rem;
-  color: var(--text-muted);
 
-  strong {
-    color: var(--text);
+  &.active {
+    background: var(--accent-soft);
   }
 
-  .actions {
-    display: flex;
-    gap: 0.5rem;
+  svg {
+    width: 1.4rem;
+    height: 1.4rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
   }
 
-  button {
-    padding: 0.35rem 0.6rem;
+  .dot {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
   }
 }
 
-.version {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  font-size: 0.75rem;
-  color: var(--text-muted);
+// Medium: icon rail with short labels under each icon.
+@media (max-width: 1023px) {
+  :host {
+    grid-template-columns: auto 1fr;
+  }
 
-  .link {
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--accent);
+  nav {
+    align-items: center;
+    width: 76px;
+    box-sizing: border-box;
+    padding-inline: 0.4rem;
+    padding-left: max(0.4rem, env(safe-area-inset-left));
+  }
 
-    &:hover:not(:disabled) {
-      background: none;
-      color: var(--text);
+  nav > .brand {
+    padding: 0 0 0.75rem;
+
+    // Logo only; the name would not fit.
+    font-size: 0;
+  }
+
+  .section {
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    width: 100%;
+    min-height: 56px;
+    justify-content: center;
+    padding: 0.4rem 0.2rem;
+    box-sizing: border-box;
+    text-align: center;
+
+    .icon {
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+
+    .label {
+      font-size: 0.7rem;
     }
   }
 
-  .error {
-    color: var(--danger);
+  .rail-account {
+    display: block;
+    margin-top: auto;
+  }
+
+  .footer {
+    display: none;
   }
 }
 
-main {
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
+// Compact: top bar plus a bottom tab bar.
+@media (max-width: 599px) {
+  :host {
+    grid-template:
+      'top' auto
+      'main' 1fr
+      'nav' auto
+      / 1fr;
+  }
+
+  .topbar {
+    grid-area: top;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: env(safe-area-inset-top) max(0.5rem, env(safe-area-inset-right)) 0
+      max(1rem, env(safe-area-inset-left));
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+
+    .brand {
+      padding: 0;
+      font-size: 1rem;
+    }
+  }
+
+  nav {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    width: auto;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overflow: visible;
+    border-top: 1px solid var(--border);
+    border-right: 0;
+  }
+
+  nav > .brand,
+  .rail-account {
+    display: none;
+  }
+
+  .section {
+    flex: 1;
+    min-width: 0;
+    min-height: 56px;
+    border-radius: 0;
+
+    .label {
+      max-width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+
+  main {
+    padding-right: 0;
+  }
 }

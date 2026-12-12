@@ -22,8 +22,10 @@
   text-align: left;
   cursor: pointer;
 
-  &:hover {
-    background: var(--surface-hover);
+  @media (hover: hover) {
+    &:hover {
+      color: var(--accent);
+    }
   }
 
   &.active {

@@ -2,7 +2,6 @@
   color-scheme: dark;
   --bg: #0e1116;
   --surface: #171b22;
-  --surface-hover: #202631;
   --border: #262d39;
   --text: #e8ecf2;
   --text-muted: #8a94a6;
@@ -56,10 +55,6 @@ button {
   background: var(--surface);
   cursor: pointer;
 
-  &:hover:not(:disabled) {
-    background: var(--surface-hover);
-  }
-
   &:disabled {
     opacity: 0.6;
     cursor: default;
@@ -70,11 +65,27 @@ button {
     background: var(--accent);
     color: #fff;
     font-weight: 600;
+  }
+}
 
-    &:hover:not(:disabled) {
-      filter: brightness(1.1);
-      background: var(--accent);
-    }
+// Hover changes colour only, and only where there is a pointer that hovers, so
+// a tap on a touch screen does not leave a control looking hovered.
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    color: var(--accent);
+  }
+
+  button.primary:hover:not(:disabled) {
+    color: #fff;
+    filter: brightness(1.1);
+  }
+}
+
+// iOS zooms into inputs with text smaller than 16px when they get focus.
+@media (pointer: coarse) {
+  input:not([type='checkbox']),
+  select {
+    font-size: 16px;
   }
 }
 

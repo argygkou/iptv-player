@@ -57,9 +57,10 @@ import { LibraryItem } from '../core/library/library.models';
       color: var(--text-muted);
       font-size: inherit;
 
-      &:hover:not(:disabled) {
-        background: none;
-        color: var(--text);
+      @media (hover: hover) {
+        &:hover:not(:disabled) {
+          color: var(--text);
+        }
       }
     }
     .start {

@@ -94,9 +94,11 @@ const PAGE_SIZE = 120;
       text-align: center;
       color: var(--text-muted);
     }
-    .poster:hover .art {
-      transform: scale(1.03);
-      outline: 2px solid var(--accent);
+    @media (hover: hover) {
+      .poster:hover .art {
+        transform: scale(1.03);
+        outline: 2px solid var(--accent);
+      }
     }
     span {
       overflow: hidden;

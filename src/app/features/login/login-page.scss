@@ -102,9 +102,11 @@ form,
   background: none;
   color: var(--accent);
 
-  &:hover:not(:disabled) {
-    background: none;
-    text-decoration: underline;
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      color: var(--accent);
+      text-decoration: underline;
+    }
   }
 }
 

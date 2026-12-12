@@ -252,12 +252,13 @@ interface ShownGroup extends CategoryGroup {
       color: var(--text-muted);
     }
     /* Hover only colours what is under the pointer; only the selected row has a background. */
-    .row button,
-    .row button:hover:not(:disabled) {
+    .row button {
       background: none;
     }
-    .pick:hover {
-      color: var(--accent);
+    @media (hover: hover) {
+      .pick:hover {
+        color: var(--accent);
+      }
     }
     .row.active {
       background: var(--accent-soft);
@@ -298,12 +299,28 @@ interface ShownGroup extends CategoryGroup {
       gap: 0.1rem;
       padding-right: 0.25rem;
     }
-    .row:hover .actions,
     .row:has(:focus-visible) .actions {
       display: flex;
     }
-    .row:hover:has(.actions) .count {
+    .row:has(:focus-visible):has(.actions) .count {
       display: none;
+    }
+    @media (hover: hover) {
+      .row:hover .actions {
+        display: flex;
+      }
+      .row:hover:has(.actions) .count {
+        display: none;
+      }
+    }
+    /* Without hover, pin and hide stay visible in place of the count. */
+    @media (hover: none) {
+      .row .actions {
+        display: flex;
+      }
+      .row:has(.actions) .count {
+        display: none;
+      }
     }
     .action {
       display: grid;
@@ -313,8 +330,10 @@ interface ShownGroup extends CategoryGroup {
       padding: 0;
       border-radius: var(--radius);
     }
-    .action:hover {
-      color: var(--accent);
+    @media (hover: hover) {
+      .action:hover {
+        color: var(--accent);
+      }
     }
     .action.pin[aria-pressed='true'] {
       color: var(--accent);
@@ -343,8 +362,10 @@ interface ShownGroup extends CategoryGroup {
       font-size: 0.85rem;
       text-align: left;
     }
-    .show-hidden:hover {
-      color: var(--text);
+    @media (hover: hover) {
+      .show-hidden:hover {
+        color: var(--text);
+      }
     }
   `,
 })
