@@ -48,9 +48,10 @@ import { CachedList } from '../core/xtream/catalogue-store';
       color: var(--text-muted);
       cursor: pointer;
 
-      &:hover:not(:disabled) {
-        color: var(--text);
-        background: var(--surface-hover);
+      @media (hover: hover) {
+        &:hover:not(:disabled) {
+          color: var(--text);
+        }
       }
 
       &:disabled {

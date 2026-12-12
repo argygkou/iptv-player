@@ -1,20 +1,23 @@
-import { DatePipe, PercentPipe } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
-import { SessionStore } from '../../core/session/session-store';
 import { UpdateStore } from '../../core/updates/update-store';
+import { AccountPanel } from './account-panel';
 
+/**
+ * App frame. Wide windows get the sidebar, medium ones an icon rail, and phones
+ * a top bar with a bottom tab bar; account details move to /account when the
+ * sidebar footer is not shown.
+ */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, DatePipe, PercentPipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, AccountPanel],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })
 export class Shell {
-  protected readonly session = inject(SessionStore);
   protected readonly updates = inject(UpdateStore);
-  private readonly router = inject(Router);
 
   protected readonly sections = [
     { path: '/library', label: 'My List', icon: '⭐' },
@@ -23,9 +26,4 @@ export class Shell {
     { path: '/movies', label: 'Movies', icon: '🎬' },
     { path: '/series', label: 'Series', icon: '🎞️' },
   ];
-
-  protected async signOut(): Promise<void> {
-    await this.session.signOut();
-    await this.router.navigateByUrl('/login');
-  }
 }

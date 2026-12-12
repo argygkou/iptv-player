@@ -1,72 +1,49 @@
-<nav>
+<header class="topbar">
+  <div class="brand">
+    <img src="logo.svg" alt="" width="24" height="24" />
+    Infinite IPTV
+  </div>
+  <ng-container *ngTemplateOutlet="accountLink" />
+</header>
+<nav aria-label="Sections">
   <div class="brand">
     <img src="logo.svg" alt="" width="28" height="28" />
     Infinite IPTV
   </div>
   @for (section of sections; track section.path) {
-    <a [routerLink]="section.path" routerLinkActive="active">
-      <span aria-hidden="true">{{ section.icon }}</span>
-      {{ section.label }}
+    <a
+      class="section"
+      [routerLink]="section.path"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+    >
+      <span class="icon" aria-hidden="true">{{ section.icon }}</span>
+      <span class="label">{{ section.label }}</span>
     </a>
   }
-  <footer>
-    @if (session.account(); as account) {
-      <div class="account">
-        <strong>{{ account.user_info.username }}</strong>
-        @if (session.expiresAt(); as expires) {
-          <span>Expires {{ expires | date: 'mediumDate' }}</span>
-        }
-        <span
-          >{{ account.user_info.active_cons }}/{{
-            account.user_info.max_connections
-          }}
-          connections</span
-        >
-      </div>
-    }
-    @if (updates.showBanner()) {
-      <div class="update" role="status">
-        <strong>Version {{ updates.update()?.version }} is available</strong>
-        @if (updates.state() === 'downloading') {
-          <span
-            >Downloading{{
-              updates.progress() === null ? '…' : ' ' + (updates.progress() | percent)
-            }}</span
-          >
-        } @else {
-          <div class="actions">
-            <button type="button" class="primary" (click)="updates.install()">
-              Update and restart
-            </button>
-            <button type="button" (click)="updates.dismiss()">Later</button>
-          </div>
-        }
-      </div>
-    }
-    <div class="version">
-      @if (updates.currentVersion(); as version) {
-        <span>Version {{ version }}</span>
-      }
-      <button
-        type="button"
-        class="link"
-        [disabled]="updates.state() === 'checking' || updates.state() === 'downloading'"
-        (click)="updates.check(true)"
-      >
-        {{ updates.state() === 'checking' ? 'Checking…' : 'Check for updates' }}
-      </button>
-      @switch (updates.state()) {
-        @case ('upToDate') {
-          <span>You're up to date</span>
-        }
-        @case ('error') {
-          <span class="error" [title]="updates.error()">Update failed</span>
-        }
-      }
-    </div>
-    <button type="button" (click)="signOut()">Sign out</button>
-  </footer>
+  <div class="rail-account">
+    <ng-container *ngTemplateOutlet="accountLink" />
+  </div>
+  <app-account-panel class="footer" />
 </nav>
 <main>
   <router-outlet />
 </main>
+
+<ng-template #accountLink>
+  <a
+    class="account-link"
+    routerLink="/account"
+    routerLinkActive="active"
+    ariaCurrentWhenActive="page"
+    [attr.aria-label]="updates.showBanner() ? 'Account, update available' : 'Account'"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </svg>
+    @if (updates.showBanner()) {
+      <span class="dot" aria-hidden="true"></span>
+    }
+  </a>
+</ng-template>

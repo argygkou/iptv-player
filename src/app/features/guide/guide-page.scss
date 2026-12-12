@@ -129,8 +129,10 @@ $row-height: 64px;
   text-overflow: ellipsis;
   cursor: pointer;
 
-  &:hover:not(:disabled) {
-    background: var(--surface-hover);
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      color: var(--accent);
+    }
   }
 
   &:disabled {
