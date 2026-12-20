@@ -32,7 +32,7 @@ import { VideoPlayer } from '../../shared/player/video-player';
       @if (playing(); as playing) {
         <app-video-player [src]="playing.url" [item]="item()" [start]="playing.start" />
       } @else {
-        <div class="hero" [style.background-image]="backdrop(movie)">
+        <div class="hero" [style.--backdrop]="backdrop(movie)">
           @if (movie.info.movie_image) {
             <img class="cover" [src]="movie.info.movie_image" alt="" />
           }
@@ -133,6 +133,7 @@ export class MovieDetailPage {
 
   protected backdrop(movie: VodInfo): string | null {
     const url = movie.info.backdrop_path?.[0];
-    return url ? `linear-gradient(90deg, var(--bg) 35%, transparent), url("${url}")` : null;
+    // The fade over it is in detail.scss, since phones need a different one.
+    return url ? `url("${url}")` : null;
   }
 }

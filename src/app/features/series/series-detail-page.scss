@@ -63,6 +63,8 @@
 
 @media (max-width: 599px) {
   .seasons {
+    // A scroll container may shrink to nothing in the page's flex column.
+    flex: none;
     flex-wrap: nowrap;
     overflow-x: auto;
 

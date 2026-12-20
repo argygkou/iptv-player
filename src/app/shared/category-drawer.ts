@@ -51,7 +51,8 @@ export class CategoryDrawer {
       return;
     }
     this.open.set(false);
-    toggle?.focus();
+    // The button is in the page that stays inert until the next render.
+    afterNextRender(() => toggle?.focus(), { injector: this.injector });
   }
 
   toggle(list: { focusFilter(): void }, toggle: { focus(): void }): void {
