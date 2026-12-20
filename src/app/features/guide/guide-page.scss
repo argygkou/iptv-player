@@ -1,7 +1,9 @@
-$channel-width: 200px;
 $row-height: 64px;
 
 :host {
+  // The channel column; the timeline scales with time, not with the window.
+  --channel-width: 200px;
+
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -43,9 +45,9 @@ $row-height: 64px;
 .timeline,
 .row {
   display: grid;
-  grid-template-columns: $channel-width 1fr;
+  grid-template-columns: var(--channel-width) 1fr;
   box-sizing: content-box;
-  padding-right: $channel-width;
+  padding-right: var(--channel-width);
 }
 
 .timeline {
@@ -176,4 +178,68 @@ $row-height: 64px;
 .error {
   padding: 1rem;
   color: var(--danger);
+}
+
+@media (pointer: coarse) {
+  .toolbar button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+}
+
+// Phones: a narrow channel column of logos, and the grid scrolls sideways.
+@media (max-width: 599px) {
+  :host {
+    --channel-width: 96px;
+  }
+
+  .toolbar {
+    padding: 0.5rem 0.75rem;
+
+    label {
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+
+    select {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .nav {
+      flex-wrap: wrap;
+    }
+  }
+
+  .day {
+    min-width: 0;
+  }
+
+  .spacer {
+    display: none;
+  }
+
+  .channel {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    padding: 0.25rem;
+    font-size: 0.7rem;
+    text-align: center;
+
+    img {
+      width: 40px;
+      height: 26px;
+    }
+
+    span {
+      max-width: 100%;
+    }
+  }
 }

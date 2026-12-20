@@ -6,6 +6,8 @@
   --text: #e8ecf2;
   --text-muted: #8a94a6;
   --accent: #4f8cff;
+  // For filled controls with white text: --accent is too light for 4.5:1.
+  --accent-strong: #2f6fe0;
   --accent-soft: rgb(79 140 255 / 18%);
   --danger: #ff6b6b;
   --radius: 8px;
@@ -61,8 +63,8 @@ button {
   }
 
   &.primary {
-    border-color: var(--accent);
-    background: var(--accent);
+    border-color: var(--accent-strong);
+    background: var(--accent-strong);
     color: #fff;
     font-weight: 600;
   }
