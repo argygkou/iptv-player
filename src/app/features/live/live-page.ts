@@ -32,7 +32,9 @@ import { XtreamApi } from '../../core/xtream/xtream-api';
 import { LiveStream, Programme } from '../../core/xtream/xtream.models';
 import { CatalogueRefresh } from '../../shared/catalogue-refresh';
 import { hiddenCategoryIds, withoutHidden } from '../../shared/category-groups';
+import { categoryLabel, CategoryDrawer } from '../../shared/category-drawer';
 import { CategoryList } from '../../shared/category-list';
+import { CategoryToggle } from '../../shared/category-toggle';
 import { ClearHistory } from '../../shared/clear-history';
 import { FavouriteButton } from '../../shared/favourite-button';
 import { Clock } from '../../shared/clock';
@@ -54,6 +56,7 @@ const CHANNEL_PAGE = 200;
   imports: [
     CatalogueRefresh,
     CategoryList,
+    CategoryToggle,
     ClearHistory,
     FavouriteButton,
     InView,
@@ -62,6 +65,10 @@ const CHANNEL_PAGE = 200;
   ],
   templateUrl: './live-page.html',
   styleUrls: ['../../shared/catalogue-layout.scss', './live-page.scss'],
+  host: {
+    '[class.playing]': '!!item()',
+    '[class.show-guide]': "phonePanel() === 'guide'",
+  },
 })
 export class LivePage {
   private readonly api = inject(XtreamApi);
@@ -86,10 +93,23 @@ export class LivePage {
   protected readonly favouritesId = FAVOURITES.id;
   protected readonly recentId = RECENT.id;
 
+  protected readonly drawer = new CategoryDrawer();
+  /**
+   * On phones, what the space under the player shows. Back to the channels
+   * whenever nothing plays, since the switch is only shown with a channel.
+   */
+  protected readonly phonePanel = linkedSignal<boolean, 'channels' | 'guide'>({
+    source: () => !!this.item(),
+    computation: () => 'channels',
+  });
+
   protected readonly categories = this.catalogue.liveCategories.load();
   /** Every channel; the categories and the saved lists pick from it. */
   protected readonly streams = this.catalogue.liveStreams.load();
   protected readonly lists = [this.categories, this.streams];
+  protected readonly categoryLabel = computed(() =>
+    categoryLabel(this.category(), this.extras, this.categories.value()),
+  );
   private readonly listed = computed(() => {
     const streams = this.streams.value();
     const category = this.category();
@@ -265,6 +285,8 @@ export class LivePage {
       }
       this.recording();
       this.fullscreen();
+      // On phones the guide is hidden until its tab is picked, and can't scroll before.
+      this.phonePanel();
       const list = this.epgList()?.nativeElement;
       const current =
         list?.querySelector<HTMLElement>('.playing') ?? list?.querySelector<HTMLElement>('.airing');

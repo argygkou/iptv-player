@@ -1,15 +1,29 @@
 <app-category-list
+  #categoryList
+  id="categories"
   kind="live"
+  [class.open]="drawer.open()"
   [extras]="extras"
   [categories]="categories.value()"
   [selected]="category() ?? null"
-  (selectedChange)="selectCategory($event)"
+  (selectedChange)="selectCategory($event); drawer.hide(toggle)"
+  (keydown.escape)="drawer.hide(toggle)"
 >
   <app-catalogue-refresh [lists]="lists" />
 </app-category-list>
+@if (drawer.open()) {
+  <div class="scrim" (click)="drawer.hide(toggle)"></div>
+}
 
-<section class="content channels">
+<section class="content channels" id="channels" [inert]="drawer.open()">
   <div class="toolbar">
+    <button
+      appCategoryToggle
+      #toggle
+      [label]="categoryLabel()"
+      [expanded]="drawer.open()"
+      (click)="drawer.toggle(categoryList, toggle)"
+    ></button>
     <input
       #searchBox
       type="search"
@@ -61,7 +75,7 @@
   </ul>
 </section>
 
-<section class="content now-playing" [class.fullscreen]="fullscreen()">
+<section class="content now-playing" [class.fullscreen]="fullscreen()" [inert]="drawer.open()">
   @if (playback.hasValue()) {
     <!-- A recording is not a visit to the channel, so it stays out of the history. -->
     <app-video-player
@@ -87,6 +101,28 @@
     </div>
   }
 
+  <!-- Phones show the channels or the guide under the player, not both. -->
+  @if (item()) {
+    <div class="phone-switch" role="group" aria-label="Show below the player">
+      <button
+        type="button"
+        aria-controls="channels"
+        [attr.aria-pressed]="phonePanel() === 'channels'"
+        (click)="phonePanel.set('channels')"
+      >
+        Channels
+      </button>
+      <button
+        type="button"
+        aria-controls="programmes"
+        [attr.aria-pressed]="phonePanel() === 'guide'"
+        (click)="phonePanel.set('guide')"
+      >
+        Guide
+      </button>
+    </div>
+  }
+
   @if (recording(); as recording) {
     <div class="catchup-banner">
       <span
@@ -98,7 +134,7 @@
   }
 
   @if (epg.hasValue()) {
-    <ol class="epg scroll" #epgList>
+    <ol class="epg scroll" id="programmes" #epgList>
       @for (programme of programmes(); track programme.start.getTime()) {
         <li [class.airing]="isAiring(programme)" [class.playing]="isPlaying(programme)">
           <div class="when">

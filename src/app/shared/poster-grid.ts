@@ -31,7 +31,8 @@ const PAGE_SIZE = 120;
         >
           <div class="art">
             @if (item.image) {
-              <img [src]="item.image" [alt]="item.name" loading="lazy" />
+              <!-- The title under the poster names the link. -->
+              <img [src]="item.image" alt="" loading="lazy" />
             } @else {
               <div class="placeholder">{{ item.name }}</div>
             }
@@ -58,6 +59,15 @@ const PAGE_SIZE = 120;
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
       gap: 1rem;
+    }
+    @media (max-width: 599px) {
+      :host {
+        padding: 0.75rem;
+      }
+      .grid {
+        grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+        gap: 0.75rem;
+      }
     }
     .poster {
       display: flex;
@@ -94,9 +104,11 @@ const PAGE_SIZE = 120;
       text-align: center;
       color: var(--text-muted);
     }
-    .poster:hover .art {
-      transform: scale(1.03);
-      outline: 2px solid var(--accent);
+    @media (hover: hover) {
+      .poster:hover .art {
+        transform: scale(1.03);
+        outline: 2px solid var(--accent);
+      }
     }
     span {
       overflow: hidden;

@@ -9,7 +9,7 @@
   border-right: 1px solid var(--border);
 }
 
-.channels button {
+.channels li button {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -22,8 +22,10 @@
   text-align: left;
   cursor: pointer;
 
-  &:hover {
-    background: var(--surface-hover);
+  @media (hover: hover) {
+    &:hover {
+      color: var(--accent);
+    }
   }
 
   &.active {
@@ -203,4 +205,104 @@ $guide-width: 360px;
 
 .sentinel {
   height: 1px;
+}
+
+.phone-switch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .channels li button {
+    min-height: 48px;
+  }
+}
+
+// Medium: channels beside the player; categories open as a drawer.
+@media (max-width: 1023px) {
+  :host {
+    grid-template-columns: clamp(240px, 34vw, 320px) minmax(0, 1fr);
+  }
+}
+
+// Compact: the player pinned on top, with the channels or the guide under it.
+@media (max-width: 599px) {
+  :host {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .channels {
+    flex: 1;
+
+    ul {
+      border-right: 0;
+    }
+  }
+
+  .now-playing {
+    order: -1;
+    flex: none;
+    gap: 0.5rem;
+    padding: 0 0 0.5rem;
+    border-bottom: 1px solid var(--border);
+
+    app-video-player {
+      width: 100%;
+    }
+
+    .title,
+    .catchup-banner,
+    .phone-switch {
+      margin-inline: 0.75rem;
+    }
+
+    h2 {
+      font-size: 1.05rem;
+    }
+
+    .epg {
+      display: none;
+    }
+  }
+
+  // Nothing to show above the channels until one is picked.
+  :host(:not(.playing)) .now-playing {
+    display: none;
+  }
+
+  .phone-switch {
+    display: flex;
+    gap: 0.5rem;
+
+    button {
+      flex: 1;
+      min-height: 40px;
+      color: var(--text-muted);
+
+      &[aria-pressed='true'] {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--text);
+      }
+    }
+  }
+
+  :host(.show-guide) {
+    .channels {
+      display: none;
+    }
+
+    .now-playing {
+      flex: 1;
+      min-height: 0;
+      border-bottom: 0;
+
+      .epg {
+        display: block;
+        flex: 1;
+        min-height: 0;
+        margin-inline: 0.5rem;
+      }
+    }
+  }
 }

@@ -15,6 +15,10 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'live' },
       {
+        path: 'account',
+        loadComponent: () => import('./features/account/account-page').then((m) => m.AccountPage),
+      },
+      {
         path: 'library',
         loadComponent: () => import('./features/library/library-page').then((m) => m.LibraryPage),
       },

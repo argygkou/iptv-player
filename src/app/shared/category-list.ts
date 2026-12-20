@@ -1,5 +1,16 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, input, output, Service, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  output,
+  Service,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import { LibraryStore } from '../core/library/library-store';
 import { CategoryPrefs } from '../core/library/library.models';
@@ -53,6 +64,7 @@ interface ShownGroup extends CategoryGroup {
   template: `
     <div class="header">
       <input
+        #filterBox
         class="filter"
         type="search"
         placeholder="Filter categories"
@@ -73,7 +85,7 @@ interface ShownGroup extends CategoryGroup {
         </li>
       }
       @if (extras().length || pinned().length) {
-        <li class="divider" role="separator"></li>
+        <li class="divider" aria-hidden="true"></li>
       }
 
       @if (term()) {
@@ -87,7 +99,7 @@ interface ShownGroup extends CategoryGroup {
           <ng-container *ngTemplateOutlet="row; context: { $implicit: entry, nested: false }" />
         }
         @if (pinned().length) {
-          <li class="divider" role="separator"></li>
+          <li class="divider" aria-hidden="true"></li>
         }
         @for (group of groups(); track group.key) {
           @if (flat()) {
@@ -252,12 +264,13 @@ interface ShownGroup extends CategoryGroup {
       color: var(--text-muted);
     }
     /* Hover only colours what is under the pointer; only the selected row has a background. */
-    .row button,
-    .row button:hover:not(:disabled) {
+    .row button {
       background: none;
     }
-    .pick:hover {
-      color: var(--accent);
+    @media (hover: hover) {
+      .pick:hover {
+        color: var(--accent);
+      }
     }
     .row.active {
       background: var(--accent-soft);
@@ -298,12 +311,28 @@ interface ShownGroup extends CategoryGroup {
       gap: 0.1rem;
       padding-right: 0.25rem;
     }
-    .row:hover .actions,
     .row:has(:focus-visible) .actions {
       display: flex;
     }
-    .row:hover:has(.actions) .count {
+    .row:has(:focus-visible):has(.actions) .count {
       display: none;
+    }
+    @media (hover: hover) {
+      .row:hover .actions {
+        display: flex;
+      }
+      .row:hover:has(.actions) .count {
+        display: none;
+      }
+    }
+    /* Without hover, pin and hide stay visible in place of the count. */
+    @media (hover: none) {
+      .row .actions {
+        display: flex;
+      }
+      .row:has(.actions) .count {
+        display: none;
+      }
     }
     .action {
       display: grid;
@@ -313,8 +342,19 @@ interface ShownGroup extends CategoryGroup {
       padding: 0;
       border-radius: var(--radius);
     }
-    .action:hover {
-      color: var(--accent);
+    @media (hover: hover) {
+      .action:hover {
+        color: var(--accent);
+      }
+    }
+    @media (pointer: coarse) {
+      .pick {
+        min-height: 44px;
+      }
+      .action {
+        width: 2.75rem;
+        height: 2.75rem;
+      }
     }
     .action.pin[aria-pressed='true'] {
       color: var(--accent);
@@ -343,8 +383,10 @@ interface ShownGroup extends CategoryGroup {
       font-size: 0.85rem;
       text-align: left;
     }
-    .show-hidden:hover {
-      color: var(--text);
+    @media (hover: hover) {
+      .show-hidden:hover {
+        color: var(--text);
+      }
     }
   `,
 })
@@ -357,6 +399,8 @@ export class CategoryList {
 
   private readonly library = inject(LibraryStore);
   private readonly state = inject(CategoryListState);
+
+  private readonly filterBox = viewChild.required<ElementRef<HTMLInputElement>>('filterBox');
 
   protected readonly filter = signal('');
   protected readonly showHidden = signal(false);
@@ -429,6 +473,11 @@ export class CategoryList {
         this.showHidden.set(false);
       }
     });
+  }
+
+  /** For the narrow-window drawer, which opens with focus in the filter. */
+  focusFilter(): void {
+    this.filterBox().nativeElement.focus();
   }
 
   protected isOpen(group: CategoryGroup): boolean {

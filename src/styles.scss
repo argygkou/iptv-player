@@ -2,11 +2,12 @@
   color-scheme: dark;
   --bg: #0e1116;
   --surface: #171b22;
-  --surface-hover: #202631;
   --border: #262d39;
   --text: #e8ecf2;
   --text-muted: #8a94a6;
   --accent: #4f8cff;
+  // For filled controls with white text: --accent is too light for 4.5:1.
+  --accent-strong: #2f6fe0;
   --accent-soft: rgb(79 140 255 / 18%);
   --danger: #ff6b6b;
   --radius: 8px;
@@ -56,25 +57,37 @@ button {
   background: var(--surface);
   cursor: pointer;
 
-  &:hover:not(:disabled) {
-    background: var(--surface-hover);
-  }
-
   &:disabled {
     opacity: 0.6;
     cursor: default;
   }
 
   &.primary {
-    border-color: var(--accent);
-    background: var(--accent);
+    border-color: var(--accent-strong);
+    background: var(--accent-strong);
     color: #fff;
     font-weight: 600;
+  }
+}
 
-    &:hover:not(:disabled) {
-      filter: brightness(1.1);
-      background: var(--accent);
-    }
+// Hover changes colour only, and only where there is a pointer that hovers, so
+// a tap on a touch screen does not leave a control looking hovered.
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    color: var(--accent);
+  }
+
+  button.primary:hover:not(:disabled) {
+    color: #fff;
+    filter: brightness(1.1);
+  }
+}
+
+// iOS zooms into inputs with text smaller than 16px when they get focus.
+@media (pointer: coarse) {
+  input:not([type='checkbox']),
+  select {
+    font-size: 16px;
   }
 }
 

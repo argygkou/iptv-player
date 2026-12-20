@@ -4,8 +4,9 @@
   gap: 0.5rem;
 
   .active {
-    background: var(--accent);
-    border-color: var(--accent);
+    background: var(--accent-strong);
+    border-color: var(--accent-strong);
+    color: #fff;
   }
 }
 
@@ -51,5 +52,28 @@
 
   small {
     color: var(--text-muted);
+  }
+}
+
+@media (pointer: coarse) {
+  .seasons button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 599px) {
+  .seasons {
+    // A scroll container may shrink to nothing in the page's flex column.
+    flex: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+
+    button {
+      flex: none;
+    }
+  }
+
+  .episodes img {
+    width: 112px;
   }
 }
