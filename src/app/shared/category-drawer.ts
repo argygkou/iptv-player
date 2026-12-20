@@ -1,4 +1,4 @@
-import { afterNextRender, inject, Injector, signal } from '@angular/core';
+import { afterNextRender, DestroyRef, inject, Injector, signal } from '@angular/core';
 
 import { Category } from '../core/xtream/xtream.models';
 import { ExtraCategory } from './category-list';
@@ -27,6 +27,17 @@ export class CategoryDrawer {
   private readonly injector = inject(Injector);
 
   readonly open = signal(false);
+
+  constructor() {
+    // Past the breakpoint the list is back in the layout, and an open drawer
+    // would leave the page inert.
+    const wide = globalThis.matchMedia?.('(min-width: 1024px)');
+    if (wide) {
+      const close = (event: MediaQueryListEvent) => event.matches && this.open.set(false);
+      wide.addEventListener('change', close);
+      inject(DestroyRef).onDestroy(() => wide.removeEventListener('change', close));
+    }
+  }
 
   /** Opens the list with focus in its filter box. */
   show(list: { focusFilter(): void }): void {

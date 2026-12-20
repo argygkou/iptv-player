@@ -34,7 +34,8 @@ import { filterByName } from '../../shared/search';
     @if (drawer.open()) {
       <div class="scrim" (click)="drawer.hide(toggle)"></div>
     }
-    <section class="content">
+    <!-- The drawer is modal: the page behind it is out of reach while it is open. -->
+    <section class="content" [inert]="drawer.open()">
       <div class="toolbar">
         <button
           appCategoryToggle

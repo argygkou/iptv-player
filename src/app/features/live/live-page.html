@@ -15,7 +15,7 @@
   <div class="scrim" (click)="drawer.hide(toggle)"></div>
 }
 
-<section class="content channels" id="channels">
+<section class="content channels" id="channels" [inert]="drawer.open()">
   <div class="toolbar">
     <button
       appCategoryToggle
@@ -75,7 +75,7 @@
   </ul>
 </section>
 
-<section class="content now-playing" [class.fullscreen]="fullscreen()">
+<section class="content now-playing" [class.fullscreen]="fullscreen()" [inert]="drawer.open()">
   @if (playback.hasValue()) {
     <!-- A recording is not a visit to the channel, so it stays out of the history. -->
     <app-video-player

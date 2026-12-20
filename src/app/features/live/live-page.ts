@@ -94,8 +94,14 @@ export class LivePage {
   protected readonly recentId = RECENT.id;
 
   protected readonly drawer = new CategoryDrawer();
-  /** On phones, what the space under the player shows. */
-  protected readonly phonePanel = signal<'channels' | 'guide'>('channels');
+  /**
+   * On phones, what the space under the player shows. Back to the channels
+   * whenever nothing plays, since the switch is only shown with a channel.
+   */
+  protected readonly phonePanel = linkedSignal<boolean, 'channels' | 'guide'>({
+    source: () => !!this.item(),
+    computation: () => 'channels',
+  });
 
   protected readonly categories = this.catalogue.liveCategories.load();
   /** Every channel; the categories and the saved lists pick from it. */
