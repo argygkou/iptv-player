@@ -42,6 +42,7 @@ import { InView } from '../../shared/in-view';
 import { FAVOURITES, isSavedList, RECENT } from '../../shared/saved-lists';
 import { filterByName } from '../../shared/search';
 import { NativePlayback, PlayerInfo } from '../../shared/player/native-playback';
+import { liveFormat } from '../../shared/player/live-format';
 import { VideoPlayer } from '../../shared/player/video-player';
 
 const HOUR = 60 * 60 * 1000;
@@ -196,7 +197,7 @@ export class LivePage {
     },
     loader: ({ params: { channel, catchup, timeZone } }) => {
       if (!catchup) {
-        return this.api.streamUrl('live', channel, 'ts');
+        return this.api.streamUrl('live', channel, liveFormat());
       }
       const programme = {
         title: '',

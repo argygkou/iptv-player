@@ -7,6 +7,7 @@ use tokio::sync::RwLock;
 use crate::catalogue::CatalogueStore;
 use crate::epg::EpgStore;
 use crate::error::{AppError, AppResult};
+use crate::hls::HlsLinks;
 use crate::library::LibraryStore;
 use crate::profiles::ProfileStore;
 use crate::proxy::UpstreamFailures;
@@ -33,6 +34,8 @@ pub struct AppState {
     pub proxy_token: String,
     /// Streams the panel refused or failed to serve, for playback errors.
     pub upstream_failures: UpstreamFailures,
+    /// Panel URLs behind the links in relayed HLS playlists.
+    pub hls_links: HlsLinks,
 }
 
 impl AppState {
@@ -53,6 +56,7 @@ impl AppState {
             proxy_port,
             proxy_token: random_hex(16),
             upstream_failures: UpstreamFailures::default(),
+            hls_links: HlsLinks::default(),
         }
     }
 

@@ -281,6 +281,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
   // Native playback needs libmpv in the desktop app; the mock uses the webview player.
   player_available: () => false,
   'plugin:app|version': () => '0.0.0-mock',
+  platform: () => 'macos',
   // The real updater would find no newer release for a dev build either.
   'plugin:updater|check': () => null,
   catalogue_get: ({ list }) => catalogue(list),

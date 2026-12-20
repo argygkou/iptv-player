@@ -133,6 +133,13 @@ pub async fn catalogue_refresh(state: State<'_, Arc<AppState>>, list: List) -> A
     state.catalogue.refresh(&state.http, &creds, list).await
 }
 
+/// The OS the app was built for, so the frontend can leave out what it lacks
+/// (the updater on iOS).
+#[tauri::command]
+pub fn platform() -> &'static str {
+    std::env::consts::OS
+}
+
 /// A URL on the local relay the `<video>` element or mpegts.js can play.
 #[tauri::command]
 pub async fn stream_url(

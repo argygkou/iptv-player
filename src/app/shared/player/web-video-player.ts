@@ -15,6 +15,7 @@ import { Progress } from '../../core/library/library.models';
 import { PROGRESS_INTERVAL } from './progress';
 import { StreamFailure, StreamRetry, WATCH_INTERVAL } from './stream-retry';
 import { StreamStatus } from './stream-status';
+import { isHls } from './live-format';
 
 /**
  * Fallback player for when libmpv is unavailable (mock mode, other platforms):
@@ -130,7 +131,7 @@ export class WebVideoPlayer {
       }, WATCH_INTERVAL);
       onCleanup(() => clearInterval(watch));
 
-      if (live) {
+      if (live && !isHls(src)) {
         let player: Mpegts.Player | undefined;
         let disposed = false;
         void import('mpegts.js').then(({ default: mpegts }) => {
@@ -163,6 +164,18 @@ export class WebVideoPlayer {
         onCleanup(() => {
           disposed = true;
           player?.destroy();
+        });
+      } else if (live) {
+        // HLS, on the iPhone: the element plays it, and the end means the panel closed it.
+        const onEnded = () => fail({ message: 'the live stream ended' });
+        element.addEventListener('ended', onEnded);
+        element.src = src;
+        void element.play().catch(() => undefined);
+        onCleanup(() => {
+          element.removeEventListener('ended', onEnded);
+          element.pause();
+          element.removeAttribute('src');
+          element.load();
         });
       } else {
         const [initial, report] = untracked(() => [this.start(), this.onProgress()] as const);
