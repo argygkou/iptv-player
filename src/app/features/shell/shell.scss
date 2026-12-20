@@ -12,7 +12,7 @@ nav {
   flex-direction: column;
   gap: 0.25rem;
   min-height: 0;
-  padding: 1rem 0.75rem;
+  padding: max(1rem, env(safe-area-inset-top)) 0.75rem max(1rem, env(safe-area-inset-bottom));
   padding-left: max(0.75rem, env(safe-area-inset-left));
   overflow-y: auto;
   border-right: 1px solid var(--border);
@@ -24,7 +24,7 @@ main {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  padding-right: env(safe-area-inset-right);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
 }
 
 .brand {
@@ -113,7 +113,8 @@ a {
 
   nav {
     align-items: center;
-    width: 76px;
+    // The notch inset in landscape is added to the rail, not taken out of it.
+    width: calc(76px + max(0px, env(safe-area-inset-left) - 0.4rem));
     box-sizing: border-box;
     padding-inline: 0.4rem;
     padding-left: max(0.4rem, env(safe-area-inset-left));
@@ -213,7 +214,8 @@ a {
     }
   }
 
+  // The top bar and tab bar take the top and bottom insets.
   main {
-    padding-right: 0;
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   }
 }
