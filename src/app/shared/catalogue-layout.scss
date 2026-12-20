@@ -43,3 +43,63 @@
 .status.error {
   color: var(--danger);
 }
+
+// Narrow windows (see shell.scss for the breakpoints): the category list leaves
+// the grid and opens over the content as a drawer from the category button.
+.scrim {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  :host {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  app-category-list {
+    display: none;
+  }
+
+  app-category-list.open {
+    display: flex;
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 20;
+    width: min(320px, 85%);
+    background: var(--bg);
+  }
+
+  .scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 19;
+    background: rgb(0 0 0 / 55%);
+  }
+
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+
+    input {
+      flex: 1 1 8rem;
+      min-width: 0;
+    }
+  }
+}
+
+@media (max-width: 599px) {
+  app-category-list.open {
+    width: 100%;
+    border-right: 0;
+  }
+
+  .toolbar {
+    padding: 0.5rem 0.75rem;
+
+    input {
+      min-width: 0;
+      max-width: none;
+    }
+  }
+}

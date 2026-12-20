@@ -7,26 +7,42 @@ import { CatalogueStore, inCategory } from '../../core/xtream/catalogue-store';
 import { CatalogueRefresh } from '../../shared/catalogue-refresh';
 import { ClearHistory } from '../../shared/clear-history';
 import { hiddenCategoryIds, withoutHidden } from '../../shared/category-groups';
+import { categoryLabel, CategoryDrawer } from '../../shared/category-drawer';
 import { CategoryList } from '../../shared/category-list';
+import { CategoryToggle } from '../../shared/category-toggle';
 import { PosterGrid, PosterItem } from '../../shared/poster-grid';
 import { CONTINUE, FAVOURITES, isSavedList } from '../../shared/saved-lists';
 import { filterByName } from '../../shared/search';
 
 @Component({
   selector: 'app-movies-page',
-  imports: [CatalogueRefresh, CategoryList, ClearHistory, PosterGrid],
+  imports: [CatalogueRefresh, CategoryList, CategoryToggle, ClearHistory, PosterGrid],
   template: `
     <app-category-list
+      #categoryList
+      id="categories"
       kind="movie"
+      [class.open]="drawer.open()"
       [extras]="extras"
       [categories]="categories.value()"
       [selected]="category() ?? null"
-      (selectedChange)="selectCategory($event)"
+      (selectedChange)="selectCategory($event); drawer.hide(toggle)"
+      (keydown.escape)="drawer.hide(toggle)"
     >
       <app-catalogue-refresh [lists]="lists" />
     </app-category-list>
+    @if (drawer.open()) {
+      <div class="scrim" (click)="drawer.hide(toggle)"></div>
+    }
     <section class="content">
       <div class="toolbar">
+        <button
+          appCategoryToggle
+          #toggle
+          [label]="categoryLabel()"
+          [expanded]="drawer.open()"
+          (click)="drawer.toggle(categoryList, toggle)"
+        ></button>
         <input
           #searchBox
           type="search"
@@ -67,8 +83,12 @@ export class MoviesPage {
   protected readonly search = signal('');
   protected readonly extras = [FAVOURITES, CONTINUE];
 
+  protected readonly drawer = new CategoryDrawer();
   protected readonly categories = this.catalogue.movieCategories.load();
   protected readonly movies = this.catalogue.movies.load();
+  protected readonly categoryLabel = computed(() =>
+    categoryLabel(this.category(), this.extras, this.categories.value()),
+  );
   protected readonly lists = [this.categories, this.movies];
   /** What "Continue watching" holds, when that list is selected. */
   protected readonly continuing = computed(() =>

@@ -1,5 +1,16 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, input, output, Service, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  output,
+  Service,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import { LibraryStore } from '../core/library/library-store';
 import { CategoryPrefs } from '../core/library/library.models';
@@ -53,6 +64,7 @@ interface ShownGroup extends CategoryGroup {
   template: `
     <div class="header">
       <input
+        #filterBox
         class="filter"
         type="search"
         placeholder="Filter categories"
@@ -73,7 +85,7 @@ interface ShownGroup extends CategoryGroup {
         </li>
       }
       @if (extras().length || pinned().length) {
-        <li class="divider" role="separator"></li>
+        <li class="divider" aria-hidden="true"></li>
       }
 
       @if (term()) {
@@ -87,7 +99,7 @@ interface ShownGroup extends CategoryGroup {
           <ng-container *ngTemplateOutlet="row; context: { $implicit: entry, nested: false }" />
         }
         @if (pinned().length) {
-          <li class="divider" role="separator"></li>
+          <li class="divider" aria-hidden="true"></li>
         }
         @for (group of groups(); track group.key) {
           @if (flat()) {
@@ -335,6 +347,15 @@ interface ShownGroup extends CategoryGroup {
         color: var(--accent);
       }
     }
+    @media (pointer: coarse) {
+      .pick {
+        min-height: 44px;
+      }
+      .action {
+        width: 2.75rem;
+        height: 2.75rem;
+      }
+    }
     .action.pin[aria-pressed='true'] {
       color: var(--accent);
     }
@@ -378,6 +399,8 @@ export class CategoryList {
 
   private readonly library = inject(LibraryStore);
   private readonly state = inject(CategoryListState);
+
+  private readonly filterBox = viewChild.required<ElementRef<HTMLInputElement>>('filterBox');
 
   protected readonly filter = signal('');
   protected readonly showHidden = signal(false);
@@ -450,6 +473,11 @@ export class CategoryList {
         this.showHidden.set(false);
       }
     });
+  }
+
+  /** For the narrow-window drawer, which opens with focus in the filter. */
+  focusFilter(): void {
+    this.filterBox().nativeElement.focus();
   }
 
   protected isOpen(group: CategoryGroup): boolean {
