@@ -193,11 +193,13 @@ export class LivePage {
         channel,
         catchup: start && end > start ? { start, end } : undefined,
         timeZone: this.session.account()?.server_info.timezone,
+        formats: this.session.account()?.user_info.allowed_output_formats,
       };
     },
-    loader: ({ params: { channel, catchup, timeZone } }) => {
+    loader: async ({ params: { channel, catchup, timeZone, formats } }) => {
+      const format = liveFormat(formats);
       if (!catchup) {
-        return this.api.streamUrl('live', channel, liveFormat());
+        return this.api.streamUrl('live', channel, format);
       }
       const programme = {
         title: '',
@@ -209,6 +211,7 @@ export class LivePage {
         channel,
         panelTime(programme.start, timeZone),
         catchupMinutes(programme),
+        format,
       );
     },
   });

@@ -119,8 +119,18 @@ export class XtreamApi {
    * A relay URL for a channel's recording: `minutes` from `start`, which is
    * `YYYY-MM-DD:HH-MM` in the panel's time zone (see `panelTime`).
    */
-  catchupUrl(streamId: XtreamId, start: string, minutes: number): Promise<string> {
-    return invoke<string>('catchup_url', { id: String(streamId), start, duration: minutes });
+  catchupUrl(
+    streamId: XtreamId,
+    start: string,
+    minutes: number,
+    extension: 'ts' | 'm3u8' = 'ts',
+  ): Promise<string> {
+    return invoke<string>('catchup_url', {
+      id: String(streamId),
+      start,
+      duration: minutes,
+      ext: extension,
+    });
   }
 
   /** A local relay URL the player can load; credentials stay in the backend. */

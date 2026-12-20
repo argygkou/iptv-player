@@ -15,6 +15,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use futures_util::StreamExt;
 use serde::Deserialize;
 
 use crate::commands::MAX_CATCHUP_MINUTES;
@@ -165,14 +166,25 @@ const MAX_PLAYLIST_BYTES: usize = 4 * 1024 * 1024;
 async fn relay_playlist(state: &AppState, upstream: reqwest::Response) -> Response {
     let status = upstream.status();
     let base = upstream.url().clone();
-    let body = match upstream.bytes().await {
-        Ok(body) if body.len() <= MAX_PLAYLIST_BYTES => body,
-        Ok(_) => return StatusCode::BAD_GATEWAY.into_response(),
-        Err(err) => {
-            log::warn!("playlist download failed: {err}");
-            return StatusCode::BAD_GATEWAY.into_response();
+    // Read up to the limit, so a stream sent in place of a playlist is cut off
+    // instead of filling memory.
+    let mut body = Vec::new();
+    let mut chunks = upstream.bytes_stream();
+    while let Some(chunk) = chunks.next().await {
+        match chunk {
+            Ok(chunk) if body.len() + chunk.len() <= MAX_PLAYLIST_BYTES => {
+                body.extend_from_slice(&chunk);
+            }
+            Ok(_) => {
+                log::warn!("playlist from {} is too large", base.path());
+                return StatusCode::BAD_GATEWAY.into_response();
+            }
+            Err(err) => {
+                log::warn!("playlist download failed: {err}");
+                return StatusCode::BAD_GATEWAY.into_response();
+            }
         }
-    };
+    }
     let playlist = hls::rewrite(
         &String::from_utf8_lossy(&body),
         &base,
@@ -211,7 +223,9 @@ async fn forward(state: &AppState, url: url::Url, path: &str, headers: &HeaderMa
         .headers()
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok());
-    if upstream.status().is_success() && hls::is_playlist(path, content_type) {
+    if upstream.status().is_success()
+        && hls::is_playlist(&[path, upstream.url().path()], content_type)
+    {
         return relay_playlist(state, upstream).await;
     }
 

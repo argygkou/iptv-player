@@ -161,16 +161,22 @@ pub async fn stream_url(
 }
 
 /// A relay URL for `duration` minutes of a channel's archive from `start`
-/// (`YYYY-MM-DD:HH-MM` in the panel's time zone).
+/// (`YYYY-MM-DD:HH-MM` in the panel's time zone), as MPEG-TS or, for the
+/// iPhone webview, HLS (`ext` `m3u8`).
 #[tauri::command]
 pub async fn catchup_url(
     state: State<'_, Arc<AppState>>,
     id: String,
     start: String,
     duration: u32,
+    ext: Option<String>,
 ) -> AppResult<String> {
     state.credentials().await?;
-    let file = format!("{id}.ts");
+    let ext = ext.unwrap_or_else(|| "ts".to_owned());
+    if !matches!(ext.as_str(), "ts" | "m3u8") {
+        return Err(AppError::InvalidInput(ext));
+    }
+    let file = format!("{id}.{ext}");
     parse_file(&file).ok_or_else(|| AppError::InvalidInput(file.clone()))?;
     if !xtream::is_timeshift_start(&start) || !(1..=MAX_CATCHUP_MINUTES).contains(&duration) {
         return Err(AppError::InvalidInput(format!(

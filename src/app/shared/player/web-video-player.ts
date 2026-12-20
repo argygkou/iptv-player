@@ -114,7 +114,9 @@ export class WebVideoPlayer {
       }
       const fail = (failure: StreamFailure) => this.retry.fail(failure);
 
-      const onError = () => fail(describeMediaError(element.error));
+      const hls = isHls(src);
+      const onError = () =>
+        fail(hls ? describeHlsError(element.error) : describeMediaError(element.error));
       const onPlaying = () => this.retry.started();
       element.addEventListener('error', onError);
       element.addEventListener('playing', onPlaying);
@@ -213,6 +215,17 @@ export class WebVideoPlayer {
       }
     });
   }
+}
+
+/**
+ * WebKit reports an HLS playlist or segment it could not load (a 502 from the
+ * relay, a panel briefly down) as "source not supported", so for HLS only a
+ * decode error is final.
+ */
+function describeHlsError(error: MediaError | null): StreamFailure {
+  return error?.code === MediaError.MEDIA_ERR_DECODE
+    ? describeMediaError(error)
+    : { message: 'it could not be loaded from the provider' };
 }
 
 /** Only network errors are worth another attempt. */

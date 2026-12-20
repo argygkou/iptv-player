@@ -8,8 +8,8 @@
 //! own, so the webview never sees a panel URL and every request still goes
 //! through the relay.
 
+use std::collections::HashMap;
 use std::collections::hash_map::RandomState;
-use std::collections::{HashMap, VecDeque};
 use std::hash::BuildHasher;
 use std::sync::Mutex;
 
@@ -23,8 +23,9 @@ pub struct HlsLinks {
 
 #[derive(Default)]
 struct Links {
-    urls: HashMap<String, Url>,
-    order: VecDeque<String>,
+    /// Each link with when it was last handed out or followed.
+    urls: HashMap<String, (Url, u64)>,
+    clock: u64,
 }
 
 impl Default for HlsLinks {
@@ -37,36 +38,60 @@ impl Default for HlsLinks {
 }
 
 impl HlsLinks {
-    /// A live playlist names a few new segments every few seconds; links older
-    /// than this many are dropped, long after the player has moved past them.
+    /// A live playlist names a few new segments every few seconds. When there
+    /// are this many links, the least recently used goes, so the playlists the
+    /// player keeps reloading are never dropped, however long it plays.
     const LIMIT: usize = 4096;
 
     /// The id for `url`. The same URL keeps its id; ids are not guessable.
     fn link(&self, url: Url) -> String {
         let id = format!("{:016x}", self.hasher.hash_one(url.as_str()));
         let mut links = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        if !links.urls.contains_key(&id) {
-            if links.order.len() >= Self::LIMIT
-                && let Some(oldest) = links.order.pop_front()
-            {
-                links.urls.remove(&oldest);
-            }
-            links.order.push_back(id.clone());
-            links.urls.insert(id.clone(), url);
+        links.clock += 1;
+        let now = links.clock;
+        if let Some(entry) = links.urls.get_mut(&id) {
+            entry.1 = now;
+            return id;
         }
+        if links.urls.len() >= Self::LIMIT
+            && let Some(oldest) = links
+                .urls
+                .iter()
+                .min_by_key(|(_, (_, used))| *used)
+                .map(|(id, _)| id.clone())
+        {
+            links.urls.remove(&oldest);
+        }
+        links.urls.insert(id.clone(), (url, now));
         id
     }
 
     pub fn resolve(&self, id: &str) -> Option<Url> {
-        let links = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        links.urls.get(id).cloned()
+        let mut links = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        links.clock += 1;
+        let now = links.clock;
+        links.urls.get_mut(id).map(|entry| {
+            entry.1 = now;
+            entry.0.clone()
+        })
     }
 }
 
-/// Whether an upstream response is an HLS playlist.
-pub fn is_playlist(path: &str, content_type: Option<&str>) -> bool {
-    path.ends_with(".m3u8")
-        || content_type.is_some_and(|t| t.to_ascii_lowercase().contains("mpegurl"))
+/// Whether an upstream response is an HLS playlist, from its Content-Type or,
+/// as panels often send playlists as `text/plain`, from the relay path or the
+/// URL it was finally served from. A panel without HLS output may answer a
+/// `.m3u8` request with its endless MPEG-TS stream, which is not one.
+pub fn is_playlist(paths: &[&str], content_type: Option<&str>) -> bool {
+    let content_type = content_type.unwrap_or_default().to_ascii_lowercase();
+    if content_type.contains("mpegurl") {
+        return true;
+    }
+    if content_type.starts_with("video/") || content_type.starts_with("audio/") {
+        return false;
+    }
+    paths
+        .iter()
+        .any(|path| path.ends_with(".m3u8") || path.ends_with(".m3u"))
 }
 
 /// Rewrites the URLs in `playlist`, relative to `base` (the URL it was served
@@ -78,7 +103,7 @@ pub fn rewrite(playlist: &str, base: &Url, links: &HlsLinks, token: &str) -> Str
             .then(|| format!("/hls/{}?t={token}", links.link(url)))
     };
     let mut out = String::with_capacity(playlist.len());
-    for line in playlist.lines() {
+    for line in playlist.trim_start_matches('\u{feff}').lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() {
             out.push_str(line);
@@ -172,12 +197,44 @@ http://cdn.example:8080/live/user/secret/813.ts
 
     #[test]
     fn detects_playlists() {
-        assert!(is_playlist("/live/7.m3u8", None));
+        assert!(is_playlist(&["/live/7.m3u8"], None));
         assert!(is_playlist(
-            "/hls/abc",
+            &["/hls/abc"],
             Some("application/vnd.apple.mpegURL")
         ));
-        assert!(is_playlist("/hls/abc", Some("audio/x-mpegurl")));
-        assert!(!is_playlist("/hls/abc", Some("video/mp2t")));
+        assert!(is_playlist(&["/hls/abc"], Some("audio/x-mpegurl")));
+        assert!(is_playlist(
+            &["/hls/abc", "/edge/index.m3u8"],
+            Some("text/plain")
+        ));
+        assert!(!is_playlist(
+            &["/hls/abc", "/edge/1.ts"],
+            Some("video/mp2t")
+        ));
+        // A panel without HLS output sending its TS stream for a `.m3u8` request.
+        assert!(!is_playlist(&["/live/7.m3u8"], Some("video/mp2t")));
+    }
+
+    #[test]
+    fn keeps_the_playlists_in_use_however_many_segments_follow() {
+        let links = HlsLinks::default();
+        let variant = links.link(Url::parse("http://edge.example/index.m3u8").unwrap());
+        for n in 0..HlsLinks::LIMIT * 2 {
+            links.link(Url::parse(&format!("http://edge.example/{n}.ts")).unwrap());
+            if n % 3 == 0 {
+                // The player reloads the variant playlist every few segments.
+                assert!(links.resolve(&variant).is_some());
+            }
+        }
+        assert!(links.resolve(&variant).is_some());
+        assert!(links.inner.lock().unwrap().urls.len() <= HlsLinks::LIMIT);
+    }
+
+    #[test]
+    fn ignores_a_byte_order_mark() {
+        let links = HlsLinks::default();
+        let base = Url::parse("http://lb.example/a/b.m3u8").unwrap();
+        let out = rewrite("\u{feff}#EXTM3U\nseg.ts\n", &base, &links, "t");
+        assert!(out.starts_with("#EXTM3U\n/hls/"), "{out}");
     }
 }
