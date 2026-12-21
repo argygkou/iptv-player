@@ -1,7 +1,8 @@
 # Tauri's iOS project template (tauri-cli 2.12.1) with the native player added:
 # the AetherEngine package and the Swift host in ios/Player, which plays media
 # behind the transparent webview (see src/player/ios.rs). Keep it in step with
-# the template of the Tauri CLI in package.json, then run `tauri ios init`.
+# the template of the Tauri CLI in package.json, then run `npm run ios:init`
+# (it runs from src-tauri: Tauri reads this path from the working directory).
 name: {{app.name}}
 options:
   bundleIdPrefix: {{app.identifier}}

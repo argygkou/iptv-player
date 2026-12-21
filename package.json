@@ -13,7 +13,8 @@
     "dev": "tauri dev",
     "prebundle": "node scripts/fetch-libmpv.mjs",
     "bundle": "tauri build",
-    "fetch-libmpv": "node scripts/fetch-libmpv.mjs"
+    "fetch-libmpv": "node scripts/fetch-libmpv.mjs",
+    "ios:init": "cd src-tauri && tauri ios init"
   },
   "private": true,
   "dependencies": {
