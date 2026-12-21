@@ -16,20 +16,29 @@ import { NativePlayback, PlayerInfo } from './native-playback';
 import { PROGRESS_INTERVAL } from './progress';
 import { StreamRetry, WATCH_INTERVAL } from './stream-retry';
 import { StreamStatus } from './stream-status';
+import { TouchControls } from './touch-controls';
 
 /**
- * Reserves the player's box in the page and keeps the native mpv window over
- * it. Position is polled once per frame rather than observed, because the box
+ * Reserves the player's box in the page and keeps the native video over it
+ * (mpv's window on desktop) or under it (on iOS, behind the transparent page).
+ * Position is polled once per frame rather than observed, because the box
  * also moves when its scroll container scrolls, which no observer reports.
  * mpv's own on-screen controller provides seeking, track and subtitle
- * selection, and fullscreen. A stream that fails is reopened automatically a
- * few times, a movie or episode where it stopped, before the user is asked.
+ * selection, and fullscreen; on iOS the page draws touch controls instead. A
+ * stream that fails is reopened automatically a few times, a movie or episode
+ * where it stopped, before the user is asked.
  */
 @Component({
   selector: 'app-native-video-player',
-  imports: [StreamStatus],
-  host: { '[class.fullscreen]': 'playback.fullscreen()' },
+  imports: [StreamStatus, TouchControls],
+  host: {
+    '[class.fullscreen]': 'playback.fullscreen()',
+    '[class.underlay]': 'playback.touch()',
+  },
   template: `
+    @if (playback.touch()) {
+      <app-touch-controls [live]="live()" />
+    }
     <app-stream-status [state]="retry.state()" (stop)="retry.giveUp()" (retry)="retry.retryNow()" />
   `,
   styles: `
@@ -43,6 +52,16 @@ import { StreamStatus } from './stream-status';
       position: fixed;
       inset: 0 var(--player-aside, 0) 0 0;
       z-index: 1000;
+    }
+    /* The picture shows through from behind the page. */
+    :host(.underlay) {
+      position: relative;
+      background: transparent;
+    }
+    /* Everything else is hidden in fullscreen (styles.scss), the guide too. */
+    :host(.underlay.fullscreen) {
+      position: fixed;
+      inset: 0;
     }
   `,
 })
@@ -126,6 +145,15 @@ export class NativeVideoPlayer {
         }
       };
       onCleanup(() => finish?.());
+    });
+
+    // On iOS the picture is behind the page, so in fullscreen nothing else may cover it.
+    effect((onCleanup) => {
+      if (this.playback.touch() && this.playback.fullscreen()) {
+        const root = document.documentElement;
+        root.classList.add('player-fullscreen');
+        onCleanup(() => root.classList.remove('player-fullscreen'));
+      }
     });
 
     effect(() => {

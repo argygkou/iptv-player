@@ -36,6 +36,9 @@ import { describeFailure, StreamState } from './stream-retry';
     }
     .retrying,
     .failed {
+      /* Above the touch controls of the iOS player. */
+      position: relative;
+      z-index: 1;
       display: grid;
       justify-items: center;
       gap: 0.75rem;

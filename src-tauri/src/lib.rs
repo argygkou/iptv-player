@@ -72,6 +72,7 @@ pub fn run() {
             player::player_set_bounds,
             player::player_set_info,
             player::player_stop,
+            player::player_control,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

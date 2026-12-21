@@ -10,9 +10,14 @@
 //!
 //! The commands are `async`, so they run on the async runtime rather than the
 //! main thread; see [`Native::start`] for why that matters.
+//!
+//! On iOS, AetherEngine plays instead, in a view behind the webview, and the
+//! page draws touch controls over it (`ios.rs`).
 
 #[cfg(native)]
 mod awake;
+#[cfg(target_os = "ios")]
+mod ios;
 #[cfg(native)]
 mod mpv;
 #[cfg(windows)]
@@ -56,7 +61,7 @@ const INFO: &str = "user-data/app/info";
 const INFO_DURATION: &str = "6000";
 
 /// A rectangle in CSS pixels, relative to the webview.
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 pub struct Rect {
     pub x: f64,
     pub y: f64,
@@ -65,7 +70,7 @@ pub struct Rect {
 }
 
 /// Where the player element is, and which part of it is not scrolled out of view.
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 pub struct Bounds {
     pub rect: Rect,
     /// `None` when the element is entirely out of view.
@@ -79,7 +84,7 @@ pub struct Bounds {
     pub viewport: Option<Size>,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 #[allow(dead_code)] // macOS only reads the height.
 pub struct Size {
     pub width: f64,
@@ -120,7 +125,7 @@ impl Bounds {
 
 /// What `player_open` should play.
 #[derive(Debug, Deserialize)]
-#[cfg_attr(not(native), allow(dead_code))]
+#[cfg_attr(not(any(native, target_os = "ios")), allow(dead_code))]
 pub struct Media {
     pub url: String,
     /// Chosen by the webview, which uses it to match errors to this call.
@@ -153,6 +158,7 @@ fn loadfile(url: &str, start: Option<f64>) -> Vec<String> {
 /// One `player_open` call: the id the webview gave it, whether it is live,
 /// and the relay path it plays, to look up how the panel answered.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(not(any(native, target_os = "ios")), allow(dead_code))]
 struct Entry {
     generation: u64,
     live: bool,
@@ -510,7 +516,64 @@ fn forward_events(
 
 #[tauri::command]
 pub fn player_available(player: State<'_, Player>) -> bool {
+    #[cfg(target_os = "ios")]
+    if ios::available() {
+        return true;
+    }
     player.library.is_some()
+}
+
+/// What the page's controls ask of the player.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "action", rename_all = "lowercase")]
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+pub enum Control {
+    Play,
+    Pause,
+    Seek {
+        position: f64,
+    },
+    Audio {
+        id: i64,
+    },
+    /// `None` turns subtitles off.
+    Subtitle {
+        id: Option<i64>,
+    },
+}
+
+impl Control {
+    /// The message for the iOS player; see ios/Player/PlayerHost.swift.
+    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    fn message(&self) -> serde_json::Value {
+        use serde_json::json;
+        match self {
+            Control::Play => json!({ "type": "play" }),
+            Control::Pause => json!({ "type": "pause" }),
+            Control::Seek { position } => json!({ "type": "seek", "position": position }),
+            Control::Audio { id } => json!({ "type": "audio", "id": id }),
+            Control::Subtitle { id } => json!({ "type": "subtitle", "id": id }),
+        }
+    }
+}
+
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub fn player_control(control: Control) -> AppResult<()> {
+    if let Control::Seek { position } = control
+        && !(position.is_finite() && position >= 0.0)
+    {
+        return Err(AppError::InvalidInput(format!("seek to {position}")));
+    }
+    ios::command(control.message());
+    Ok(())
+}
+
+#[cfg(not(target_os = "ios"))]
+#[tauri::command]
+pub fn player_control(control: Control) -> AppResult<()> {
+    let _ = control;
+    Err(unavailable())
 }
 
 #[cfg(native)]
@@ -622,7 +685,66 @@ pub async fn player_stop(player: State<'_, Player>) -> AppResult<()> {
         .map_err(AppError::Playback)
 }
 
-#[cfg(not(native))]
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub async fn player_open(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, Arc<AppState>>,
+    _player: State<'_, Player>,
+    media: Media,
+    bounds: Bounds,
+) -> AppResult<()> {
+    let Media {
+        url,
+        generation,
+        live,
+        start,
+    } = media;
+    check_url(&state, &url)?;
+    let path = url::Url::parse(&url)
+        .map(|url| url.path().to_owned())
+        .unwrap_or_default();
+    let entry = Entry {
+        generation,
+        live,
+        path,
+    };
+    ios::open(&window, &app, entry, &url, start, &bounds).await
+}
+
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub fn player_set_bounds(_player: State<'_, Player>, bounds: Bounds) -> AppResult<()> {
+    ios::command(serde_json::json!({ "type": "bounds", "bounds": bounds }));
+    Ok(())
+}
+
+/// The page shows the title and the guide itself on iOS.
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub fn player_set_info(
+    _player: State<'_, Player>,
+    _title: String,
+    _details: String,
+) -> AppResult<()> {
+    Ok(())
+}
+
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub fn player_progress(_player: State<'_, Player>) -> AppResult<Option<Progress>> {
+    Ok(ios::progress())
+}
+
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub fn player_stop(_player: State<'_, Player>) -> AppResult<()> {
+    ios::stop();
+    Ok(())
+}
+
+#[cfg(not(any(native, target_os = "ios")))]
 #[tauri::command]
 pub fn player_open(
     _app: AppHandle,
@@ -636,13 +758,13 @@ pub fn player_open(
     Err(unavailable())
 }
 
-#[cfg(not(native))]
+#[cfg(not(any(native, target_os = "ios")))]
 #[tauri::command]
 pub fn player_set_bounds(_player: State<'_, Player>, _bounds: Bounds) -> AppResult<()> {
     Err(unavailable())
 }
 
-#[cfg(not(native))]
+#[cfg(not(any(native, target_os = "ios")))]
 #[tauri::command]
 pub fn player_set_info(
     _player: State<'_, Player>,
@@ -652,13 +774,13 @@ pub fn player_set_info(
     Err(unavailable())
 }
 
-#[cfg(not(native))]
+#[cfg(not(any(native, target_os = "ios")))]
 #[tauri::command]
 pub fn player_progress(_player: State<'_, Player>) -> AppResult<Option<Progress>> {
     Ok(None)
 }
 
-#[cfg(not(native))]
+#[cfg(not(any(native, target_os = "ios")))]
 #[tauri::command]
 pub fn player_stop(_player: State<'_, Player>) -> AppResult<()> {
     Err(unavailable())
@@ -667,6 +789,26 @@ pub fn player_stop(_player: State<'_, Player>) -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_controls_of_the_page() {
+        let control = |json: &str| {
+            serde_json::from_str::<Control>(json)
+                .unwrap()
+                .message()
+                .to_string()
+        };
+        assert_eq!(control(r#"{"action":"pause"}"#), r#"{"type":"pause"}"#);
+        assert_eq!(
+            control(r#"{"action":"seek","position":61.5}"#),
+            r#"{"position":61.5,"type":"seek"}"#
+        );
+        assert_eq!(
+            control(r#"{"action":"subtitle","id":null}"#),
+            r#"{"id":null,"type":"subtitle"}"#
+        );
+        assert!(serde_json::from_str::<Control>(r#"{"action":"quit"}"#).is_err());
+    }
 
     fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
         Rect {
