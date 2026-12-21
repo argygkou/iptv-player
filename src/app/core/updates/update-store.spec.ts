@@ -28,6 +28,7 @@ describe('UpdateStore', () => {
   function setup(): UpdateStore {
     api = {
       currentVersion: vi.fn().mockResolvedValue('0.1.0'),
+      platform: vi.fn().mockResolvedValue('windows'),
       check: vi.fn().mockResolvedValue(null),
       relaunch: vi.fn().mockResolvedValue(undefined),
     };
@@ -38,8 +39,23 @@ describe('UpdateStore', () => {
         { provide: NativePlayback, useValue: playback },
       ],
     });
-    return TestBed.inject(UpdateStore);
+    const store = TestBed.inject(UpdateStore);
+    store.supported.set(true);
+    return store;
   }
+
+  it('stays out of the way where the app cannot update itself', async () => {
+    const store = setup();
+    store.supported.set(false);
+    api['platform'].mockResolvedValue('ios');
+
+    store.start();
+    await Promise.resolve();
+    await store.check(true);
+
+    expect(store.supported()).toBe(false);
+    expect(api['check']).not.toHaveBeenCalled();
+  });
 
   it('reports being up to date when no release is newer', async () => {
     const store = setup();

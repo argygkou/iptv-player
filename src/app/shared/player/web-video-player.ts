@@ -15,6 +15,7 @@ import { Progress } from '../../core/library/library.models';
 import { PROGRESS_INTERVAL } from './progress';
 import { StreamFailure, StreamRetry, WATCH_INTERVAL } from './stream-retry';
 import { StreamStatus } from './stream-status';
+import { isHls } from './live-format';
 
 /**
  * Fallback player for when libmpv is unavailable (mock mode, other platforms):
@@ -113,7 +114,9 @@ export class WebVideoPlayer {
       }
       const fail = (failure: StreamFailure) => this.retry.fail(failure);
 
-      const onError = () => fail(describeMediaError(element.error));
+      const hls = isHls(src);
+      const onError = () =>
+        fail(hls ? describeHlsError(element.error) : describeMediaError(element.error));
       const onPlaying = () => this.retry.started();
       element.addEventListener('error', onError);
       element.addEventListener('playing', onPlaying);
@@ -130,7 +133,7 @@ export class WebVideoPlayer {
       }, WATCH_INTERVAL);
       onCleanup(() => clearInterval(watch));
 
-      if (live) {
+      if (live && !isHls(src)) {
         let player: Mpegts.Player | undefined;
         let disposed = false;
         void import('mpegts.js').then(({ default: mpegts }) => {
@@ -163,6 +166,18 @@ export class WebVideoPlayer {
         onCleanup(() => {
           disposed = true;
           player?.destroy();
+        });
+      } else if (live) {
+        // HLS, on the iPhone: the element plays it, and the end means the panel closed it.
+        const onEnded = () => fail({ message: 'the live stream ended' });
+        element.addEventListener('ended', onEnded);
+        element.src = src;
+        void element.play().catch(() => undefined);
+        onCleanup(() => {
+          element.removeEventListener('ended', onEnded);
+          element.pause();
+          element.removeAttribute('src');
+          element.load();
         });
       } else {
         const [initial, report] = untracked(() => [this.start(), this.onProgress()] as const);
@@ -200,6 +215,17 @@ export class WebVideoPlayer {
       }
     });
   }
+}
+
+/**
+ * WebKit reports an HLS playlist or segment it could not load (a 502 from the
+ * relay, a panel briefly down) as "source not supported", so for HLS only a
+ * decode error is final.
+ */
+function describeHlsError(error: MediaError | null): StreamFailure {
+  return error?.code === MediaError.MEDIA_ERR_DECODE
+    ? describeMediaError(error)
+    : { message: 'it could not be loaded from the provider' };
 }
 
 /** Only network errors are worth another attempt. */

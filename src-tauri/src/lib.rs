@@ -2,6 +2,7 @@ mod catalogue;
 mod commands;
 mod epg;
 mod error;
+mod hls;
 mod library;
 mod player;
 mod profiles;
@@ -56,6 +57,7 @@ pub fn run() {
             commands::xtream,
             commands::catalogue_get,
             commands::catalogue_refresh,
+            commands::platform,
             commands::stream_url,
             commands::catchup_url,
             commands::epg_guide,

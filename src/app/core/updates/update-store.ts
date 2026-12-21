@@ -8,6 +8,8 @@ export type UpdateState = 'idle' | 'checking' | 'upToDate' | 'available' | 'down
 /** First check after startup, so it never competes with the catalogue load. */
 const FIRST_CHECK_MS = 10_000;
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
+/** Where the app updates itself; phones get new builds another way. */
+const SELF_UPDATING = ['windows', 'macos', 'linux'];
 
 /**
  * Checks GitHub Releases for a newer version and installs it on request.
@@ -20,6 +22,8 @@ export class UpdateStore {
   private readonly playback = inject(NativePlayback);
 
   readonly currentVersion = signal<string | null>(null);
+  /** False where the updater plugin is not built in (iOS); the update UI is hidden. */
+  readonly supported = signal(false);
   readonly state = signal<UpdateState>('idle');
   readonly update = signal<Update | null>(null);
   /** Download progress from 0 to 1, or `null` while the size is unknown. */
@@ -44,12 +48,21 @@ export class UpdateStore {
       (version) => this.currentVersion.set(version),
       () => undefined,
     );
-    setTimeout(() => void this.check(), FIRST_CHECK_MS);
-    setInterval(() => void this.check(), CHECK_EVERY_MS);
+    this.api.platform().then(
+      (os) => {
+        if (!SELF_UPDATING.includes(os)) {
+          return;
+        }
+        this.supported.set(true);
+        setTimeout(() => void this.check(), FIRST_CHECK_MS);
+        setInterval(() => void this.check(), CHECK_EVERY_MS);
+      },
+      () => undefined,
+    );
   }
 
   async check(manual = false): Promise<void> {
-    if (this.state() === 'checking' || this.state() === 'downloading') {
+    if (!this.supported() || this.state() === 'checking' || this.state() === 'downloading') {
       return;
     }
     if (manual) {

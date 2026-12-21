@@ -15,6 +15,7 @@ describe('Shell', () => {
         {
           provide: UpdateStore,
           useValue: {
+            supported: signal(true),
             showBanner: signal(updateAvailable),
             update: signal(updateAvailable ? { version: '9.9.9' } : null),
             state: signal('idle'),

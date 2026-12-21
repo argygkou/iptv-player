@@ -15,9 +15,11 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use futures_util::StreamExt;
 use serde::Deserialize;
 
 use crate::commands::MAX_CATCHUP_MINUTES;
+use crate::hls;
 use crate::state::AppState;
 use crate::xtream::{StreamKind, is_timeshift_start};
 
@@ -31,6 +33,7 @@ pub async fn serve(listener: std::net::TcpListener, state: Arc<AppState>) {
     };
     let app = Router::new()
         .route("/{kind}/{file}", get(relay).options(preflight))
+        .route("/hls/{id}", get(relay_hls).options(preflight))
         .route(
             "/timeshift/{duration}/{start}/{file}",
             get(relay_timeshift).options(preflight),
@@ -139,6 +142,65 @@ async fn relay_timeshift(
     .await
 }
 
+/// A variant playlist, segment or key named by a relayed HLS playlist.
+async fn relay_hls(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Query(query): Query<TokenQuery>,
+    uri: Uri,
+    headers: HeaderMap,
+) -> Response {
+    if query.t != state.proxy_token {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    match state.hls_links.resolve(&id) {
+        Some(url) => forward(&state, url, uri.path(), &headers).await,
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+/// Playlists are small text files; anything larger is not one.
+const MAX_PLAYLIST_BYTES: usize = 4 * 1024 * 1024;
+
+/// Reads a playlist and points its URLs at the relay (see `hls`).
+async fn relay_playlist(state: &AppState, upstream: reqwest::Response) -> Response {
+    let status = upstream.status();
+    let base = upstream.url().clone();
+    // Read up to the limit, so a stream sent in place of a playlist is cut off
+    // instead of filling memory.
+    let mut body = Vec::new();
+    let mut chunks = upstream.bytes_stream();
+    while let Some(chunk) = chunks.next().await {
+        match chunk {
+            Ok(chunk) if body.len() + chunk.len() <= MAX_PLAYLIST_BYTES => {
+                body.extend_from_slice(&chunk);
+            }
+            Ok(_) => {
+                log::warn!("playlist from {} is too large", base.path());
+                return StatusCode::BAD_GATEWAY.into_response();
+            }
+            Err(err) => {
+                log::warn!("playlist download failed: {err}");
+                return StatusCode::BAD_GATEWAY.into_response();
+            }
+        }
+    }
+    let playlist = hls::rewrite(
+        &String::from_utf8_lossy(&body),
+        &base,
+        &state.hls_links,
+        &state.proxy_token,
+    );
+    let mut response = (
+        status,
+        [(header::CONTENT_TYPE, "application/vnd.apple.mpegurl")],
+        playlist,
+    )
+        .into_response();
+    apply_cors(response.headers_mut());
+    response
+}
+
 /// Fetches `url` for the relay `path`, noting whether the panel served it.
 async fn forward(state: &AppState, url: url::Url, path: &str, headers: &HeaderMap) -> Response {
     let mut request = state.http.get(url);
@@ -156,6 +218,16 @@ async fn forward(state: &AppState, url: url::Url, path: &str, headers: &HeaderMa
         }
     };
     state.upstream_failures.record(path, upstream.status());
+
+    let content_type = upstream
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok());
+    if upstream.status().is_success()
+        && hls::is_playlist(&[path, upstream.url().path()], content_type)
+    {
+        return relay_playlist(state, upstream).await;
+    }
 
     let mut response = Response::builder().status(upstream.status());
     if let Some(out) = response.headers_mut() {
@@ -251,7 +323,23 @@ mod tests {
                         format!("{user}:{pass}:{duration}:{start}:{file}")
                     },
                 ),
-            );
+            )
+            // HLS: the panel redirects to an edge server whose playlist names
+            // its segments relative to itself.
+            .route(
+                "/live/user/secret/9.m3u8",
+                get(|| async { axum::response::Redirect::temporary("/edge/9/index.m3u8") }),
+            )
+            .route(
+                "/edge/9/index.m3u8",
+                get(|| async {
+                    (
+                        [(header::CONTENT_TYPE, "application/x-mpegURL")],
+                        "#EXTM3U\n#EXTINF:4.0,\nseg-1.ts\n",
+                    )
+                }),
+            )
+            .route("/edge/9/seg-1.ts", get(|| async { "SEGMENT" }));
         let upstream_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let upstream_addr = upstream_listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(upstream_listener, upstream).await.unwrap() });
@@ -304,6 +392,40 @@ mod tests {
         );
         let response = client.get(bad_start).send().await.unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+        let playlist = client
+            .get(format!(
+                "http://127.0.0.1:{}/live/9.m3u8?t={}",
+                state.proxy_port, state.proxy_token
+            ))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(
+            playlist.headers()[header::CONTENT_TYPE],
+            "application/vnd.apple.mpegurl"
+        );
+        let playlist = playlist.text().await.unwrap();
+        assert!(
+            !playlist.contains("secret") && !playlist.contains("edge"),
+            "{playlist}"
+        );
+        let segment = playlist.lines().find(|l| l.starts_with("/hls/")).unwrap();
+        let response = client
+            .get(format!("http://127.0.0.1:{}{segment}", state.proxy_port))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.text().await.unwrap(), "SEGMENT");
+        let unknown = client
+            .get(format!(
+                "http://127.0.0.1:{}/hls/0000000000000000?t={}",
+                state.proxy_port, state.proxy_token
+            ))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
 
         // The fake panel has no live streams, so it answers 404, which playback
         // errors can then report; a success clears what was noted.

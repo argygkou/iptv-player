@@ -27,7 +27,7 @@ import { UpdateStore } from '../../core/updates/update-store';
         >
       </div>
     }
-    @if (updates.showBanner()) {
+    @if (updates.supported() && updates.showBanner()) {
       <div class="update" role="status">
         <strong>Version {{ updates.update()?.version }} is available</strong>
         @if (updates.state() === 'downloading') {
@@ -50,20 +50,22 @@ import { UpdateStore } from '../../core/updates/update-store';
       @if (updates.currentVersion(); as version) {
         <span>Version {{ version }}</span>
       }
-      <button
-        type="button"
-        class="link"
-        [disabled]="updates.state() === 'checking' || updates.state() === 'downloading'"
-        (click)="updates.check(true)"
-      >
-        {{ updates.state() === 'checking' ? 'Checking…' : 'Check for updates' }}
-      </button>
-      @switch (updates.state()) {
-        @case ('upToDate') {
-          <span>You're up to date</span>
-        }
-        @case ('error') {
-          <span class="error" [title]="updates.error()">Update failed</span>
+      @if (updates.supported()) {
+        <button
+          type="button"
+          class="link"
+          [disabled]="updates.state() === 'checking' || updates.state() === 'downloading'"
+          (click)="updates.check(true)"
+        >
+          {{ updates.state() === 'checking' ? 'Checking…' : 'Check for updates' }}
+        </button>
+        @switch (updates.state()) {
+          @case ('upToDate') {
+            <span>You're up to date</span>
+          }
+          @case ('error') {
+            <span class="error" [title]="updates.error()">Update failed</span>
+          }
         }
       }
     </div>

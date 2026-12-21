@@ -1,7 +1,7 @@
 //! Password storage for saved profiles, keyed by profile id.
 //!
-//! Windows and macOS use the OS credential store (Windows Credential Manager /
-//! Keychain). Linux has no store that works everywhere (WSL usually has no
+//! Windows, macOS and iOS use the OS credential store (Windows Credential
+//! Manager / Keychain). Linux has no store that works everywhere (WSL usually has no
 //! Secret Service running), so it falls back to an owner-only file in the app
 //! data directory.
 
@@ -9,7 +9,7 @@ use std::path::Path;
 
 use crate::error::AppResult;
 
-#[cfg(any(target_os = "windows", target_os = "macos"))]
+#[cfg(any(target_os = "windows", target_os = "macos", target_os = "ios"))]
 mod imp {
     use super::*;
     use crate::error::AppError;
@@ -42,7 +42,7 @@ mod imp {
     }
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "ios")))]
 mod imp {
     use std::collections::BTreeMap;
     use std::fs;
