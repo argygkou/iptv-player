@@ -38,10 +38,6 @@ jobs:
         run: cargo fmt --check
       - working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
-      # The iPhone player's Rust side (src/player/ios.rs) only builds for iOS.
-      - name: Clippy for iOS
-        working-directory: src-tauri
-        run: cargo clippy --target aarch64-apple-ios -- -D warnings
       - working-directory: src-tauri
         run: cargo test
 
@@ -101,5 +97,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
+      # The iPhone player's Rust side (src/player/ios.rs) only builds for iOS.
+      - name: Clippy for iOS
+        working-directory: src-tauri
+        run: cargo clippy --target aarch64-apple-ios -- -D warnings
       - working-directory: src-tauri
         run: cargo test
