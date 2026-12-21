@@ -12,7 +12,8 @@ fileGroups: [{{join file-groups}}]
 packages:
   AetherEngine:
     url: https://github.com/superuser404notfound/AetherEngine
-    from: 7.84.0
+    # Pinned: Package.resolved is generated, so a range would update unreviewed.
+    exactVersion: 7.84.0
 configs:
   debug: debug
   release: release

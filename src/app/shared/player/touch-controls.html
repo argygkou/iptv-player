@@ -2,7 +2,7 @@
   <p class="subtitle">{{ line }}</p>
 }
 
-<div class="controls" role="group" aria-label="Player controls">
+<div class="controls" role="group" aria-label="Player controls" [attr.aria-busy]="busy()">
   <div class="center">
     @if (seekable()) {
       <button type="button" class="skip" aria-label="Back 10 seconds" (click)="skip(-10)">
@@ -12,24 +12,25 @@
         <span aria-hidden="true">10</span>
       </button>
     }
-    @if (busy()) {
-      <span class="spinner" aria-hidden="true"></span>
-    } @else {
-      <button
-        type="button"
-        class="play"
-        [attr.aria-label]="playing() ? 'Pause' : 'Play'"
-        (click)="togglePlay()"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          @if (playing()) {
-            <path d="M6 5h4v14H6zM14 5h4v14h-4z" />
-          } @else {
-            <path d="M8 5v14l11-7z" />
-          }
-        </svg>
-      </button>
-    }
+    <!-- Kept while loading, under the spinner, so focus on it is never lost. -->
+    <button
+      type="button"
+      class="play"
+      [class.busy]="busy()"
+      [attr.aria-label]="playing() ? 'Pause' : 'Play'"
+      (click)="togglePlay()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        @if (playing()) {
+          <path d="M6 5h4v14H6zM14 5h4v14h-4z" />
+        } @else {
+          <path d="M8 5v14l11-7z" />
+        }
+      </svg>
+      @if (busy()) {
+        <span class="spinner" aria-hidden="true"></span>
+      }
+    </button>
     @if (seekable()) {
       <button type="button" class="skip" aria-label="Forward 10 seconds" (click)="skip(10)">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -67,11 +68,13 @@
     }
     @if (hasTracks()) {
       <button
+        #menuButton
         type="button"
         class="icon"
         aria-label="Audio and subtitles"
+        aria-controls="player-tracks"
         [attr.aria-expanded]="menu()"
-        (click)="menu.set(!menu())"
+        (click)="menu() ? closeMenu() : menu.set(true)"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -98,7 +101,7 @@
   </div>
 
   @if (menu()) {
-    <div class="menu">
+    <div class="menu" id="player-tracks">
       @if (audio().length > 1) {
         <section aria-labelledby="audio-heading">
           <h3 id="audio-heading">Audio</h3>

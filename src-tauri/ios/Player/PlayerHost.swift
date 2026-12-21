@@ -150,6 +150,7 @@ final class PlayerHost {
     webview.isOpaque = false
     webview.backgroundColor = .clear
     webview.scrollView.backgroundColor = .clear
+    // Keep in step with --bg in src/styles.scss.
     container.backgroundColor = UIColor(red: 0x0E / 255, green: 0x11 / 255, blue: 0x16 / 255, alpha: 1)
 
     clip.clipsToBounds = true
@@ -209,6 +210,10 @@ final class PlayerHost {
   }
 
   private func open(_ url: URL, generation: UInt64, live: Bool, start: Double) {
+    // Ends the previous stream first, so none of its late errors or retune
+    // requests can be taken for this one's.
+    active = false
+    engine.stop(resetDisplayCriteria: false, finalTeardown: false)
     active = true
     failed = false
     self.live = live

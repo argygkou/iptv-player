@@ -75,6 +75,13 @@ describe('TouchControls', () => {
     expect(control).toHaveBeenCalledWith({ action: 'seek', position: 600 });
   });
 
+  it('adds up quick taps on the skip buttons', async () => {
+    const { button } = await setup();
+    button('Forward 10 seconds')!.click();
+    button('Forward 10 seconds')!.click();
+    expect(control).toHaveBeenLastCalledWith({ action: 'seek', position: 85 });
+  });
+
   it('shows a live stream without a seek bar', async () => {
     const { el, button } = await setup({ ...movie, duration: null, canSeek: false }, true);
     expect(el.querySelector('.live')).not.toBeNull();
@@ -97,6 +104,19 @@ describe('TouchControls', () => {
     expect(control).toHaveBeenCalledWith({ action: 'audio', id: 2 });
     await fixture.whenStable();
     expect(el.querySelector('.menu')).toBeNull();
+    expect(document.activeElement).toBe(button('Audio and subtitles'));
+  });
+
+  it('closes the track menu on Escape', async () => {
+    const { fixture, el, button } = await setup();
+    button('Audio and subtitles')!.click();
+    await fixture.whenStable();
+    el.querySelector('.menu button')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await fixture.whenStable();
+    expect(el.querySelector('.menu')).toBeNull();
+    expect(document.activeElement).toBe(button('Audio and subtitles'));
   });
 
   it('hides while playing and comes back on a tap', async () => {
@@ -121,6 +141,8 @@ describe('TouchControls', () => {
     playback.state.set({ ...movie, phase: 'buffering' });
     TestBed.tick();
     expect(el.querySelector('.spinner')).not.toBeNull();
+    // The button stays, so focus on it is not lost.
+    expect(el.querySelector('button.play')).not.toBeNull();
   });
 
   it('toggles fullscreen and shows the subtitle line', async () => {
