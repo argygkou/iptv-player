@@ -1,0 +1,415 @@
+// Native playback on iOS through AetherEngine, which plays the MKV, HEVC and
+// AC3/DTS files the webview cannot.
+//
+// The video view sits BEHIND the transparent webview, over the rectangle the
+// page reserves for the player, so the Angular touch controls draw on top of
+// the picture. Rust drives it through two C functions, registered with the
+// Rust side by register.c: `iptv_player_attach` once, with the webview and a
+// callback for events, then `iptv_player_send` with one JSON message per call
+// (see src-tauri/src/player/ios.rs for both ends of the protocol).
+
+import AetherEngine
+import Combine
+import UIKit
+import WebKit
+
+/// Receives one JSON event, `{"event": name, "payload": {...}}`, on the main thread.
+public typealias PlayerEmit = @convention(c) (UnsafePointer<CChar>) -> Void
+
+/// Called by Rust on the main thread. Returns whether the player is ready.
+@_cdecl("iptv_player_attach")
+public func iptvPlayerAttach(_ webview: UnsafeMutableRawPointer, _ emit: PlayerEmit) -> Bool {
+  MainActor.assumeIsolated {
+    let view = Unmanaged<WKWebView>.fromOpaque(webview).takeUnretainedValue()
+    return PlayerHost.attach(to: view, emit: emit)
+  }
+}
+
+/// Called by Rust from any thread; the message is handled on the main thread, in order.
+@_cdecl("iptv_player_send")
+public func iptvPlayerSend(_ json: UnsafePointer<CChar>) {
+  let data = Data(bytes: json, count: strlen(json))
+  DispatchQueue.main.async {
+    MainActor.assumeIsolated { PlayerHost.shared?.handle(data) }
+  }
+}
+
+/// A rectangle in CSS pixels, relative to the viewport.
+private struct Rect: Decodable {
+  let x: Double
+  let y: Double
+  let width: Double
+  let height: Double
+}
+
+/// Where the player element is, as the page measured it.
+private struct Bounds: Decodable {
+  let rect: Rect
+  /// The part not scrolled or clipped out of view; nil when none is visible.
+  let visible: Rect?
+}
+
+private struct Message: Decodable {
+  /// open, bounds, play, pause, seek, audio, subtitle or stop.
+  let type: String
+  let url: String?
+  let generation: UInt64?
+  let live: Bool?
+  let start: Double?
+  let bounds: Bounds?
+  /// Seconds, for `seek`.
+  let position: Double?
+  /// A track id for `audio` and `subtitle`; nil turns subtitles off.
+  let id: Int?
+}
+
+private struct Track: Encodable, Equatable {
+  let id: Int
+  let label: String
+}
+
+/// What the page's controls show; sent on every change and twice a second while playing.
+private struct State: Encodable, Equatable {
+  var generation: UInt64 = 0
+  /// idle, loading, playing, paused, buffering or ended.
+  var phase = "idle"
+  var position: Double = 0
+  /// nil for live streams and files of unknown length.
+  var duration: Double?
+  var canSeek = false
+  var audio: [Track] = []
+  var audioId: Int?
+  var subtitles: [Track] = []
+  var subtitleId: Int?
+}
+
+private struct Failure: Encodable {
+  let generation: UInt64
+  let message: String
+}
+
+private struct Cue: Encodable, Equatable {
+  let generation: UInt64
+  let text: String
+}
+
+private struct Event<Payload: Encodable>: Encodable {
+  let event: String
+  let payload: Payload
+}
+
+@MainActor
+final class PlayerHost {
+  static private(set) var shared: PlayerHost?
+
+  static func attach(to webview: WKWebView, emit: @escaping PlayerEmit) -> Bool {
+    if shared != nil {
+      return true
+    }
+    guard let container = webview.superview else {
+      NSLog("[player] the webview has no superview")
+      return false
+    }
+    do {
+      shared = try PlayerHost(webview: webview, container: container, emit: emit)
+      return true
+    } catch {
+      NSLog("[player] AetherEngine failed to start: \(error)")
+      return false
+    }
+  }
+
+  private let engine: AetherEngine
+  private weak var webview: WKWebView?
+  /// The visible part of the player box; clips the picture where the page scrolls it away.
+  private let clip = UIView()
+  private let surface = AetherPlayerView()
+  private let emit: PlayerEmit
+  private var subscriptions = Set<AnyCancellable>()
+
+  /// Whether a stream is open; nothing is shown or reported otherwise.
+  private var active = false
+  private var live = false
+  /// One failure per stream: the engine reports some twice.
+  private var failed = false
+  private var state = State()
+  private var sent = State()
+  private var lastTick = Date.distantPast
+  private var cues: [SubtitleCue] = []
+  private var cue = ""
+
+  private init(webview: WKWebView, container: UIView, emit: @escaping PlayerEmit) throws {
+    engine = try AetherEngine()
+    // There is no AVPlayerViewController to activate the audio session.
+    engine.nativeAudioSessionActivationEnabled = true
+    self.webview = webview
+    self.emit = emit
+
+    // Wherever the page is transparent, the container shows: the app's
+    // background colour (--bg), or the picture over the player box.
+    webview.isOpaque = false
+    webview.backgroundColor = .clear
+    webview.scrollView.backgroundColor = .clear
+    // Keep in step with --bg in src/styles.scss.
+    container.backgroundColor = UIColor(red: 0x0E / 255, green: 0x11 / 255, blue: 0x16 / 255, alpha: 1)
+
+    clip.clipsToBounds = true
+    clip.backgroundColor = .black
+    clip.isUserInteractionEnabled = false
+    clip.isHidden = true
+    surface.isUserInteractionEnabled = false
+    clip.addSubview(surface)
+    container.insertSubview(clip, belowSubview: webview)
+    engine.bind(view: surface)
+    observe()
+  }
+
+  func handle(_ data: Data) {
+    let message: Message
+    do {
+      message = try JSONDecoder().decode(Message.self, from: data)
+    } catch {
+      NSLog("[player] bad message: \(error)")
+      return
+    }
+    switch message.type {
+    case "open":
+      guard let url = message.url.flatMap(URL.init(string:)), let generation = message.generation
+      else { return }
+      open(url, generation: generation, live: message.live ?? false, start: message.start ?? 0)
+      if let bounds = message.bounds {
+        place(bounds)
+      }
+    case "bounds":
+      if let bounds = message.bounds {
+        place(bounds)
+      }
+    case "play":
+      engine.play()
+    case "pause":
+      engine.pause()
+    case "seek":
+      if let position = message.position {
+        Task { await engine.seek(to: position) }
+      }
+    case "audio":
+      if let id = message.id {
+        engine.selectAudioTrack(index: id)
+      }
+    case "subtitle":
+      if let id = message.id {
+        engine.selectSubtitleTrack(index: id)
+      } else {
+        engine.clearSubtitle()
+      }
+    case "stop":
+      stop()
+    default:
+      NSLog("[player] unknown message \(message.type)")
+    }
+  }
+
+  private func open(_ url: URL, generation: UInt64, live: Bool, start: Double) {
+    // Ends the previous stream first, so none of its late errors or retune
+    // requests can be taken for this one's.
+    active = false
+    engine.stop(resetDisplayCriteria: false, finalTeardown: false)
+    active = true
+    failed = false
+    self.live = live
+    state = State(generation: generation, phase: "loading")
+    cues = []
+    setCue("")
+    publish(force: true)
+    clip.isHidden = false
+    let options = LoadOptions(isLive: live)
+    Task {
+      // Failures arrive through `state` as well, once; a newer load or a
+      // stop cancels this one, which is not a failure either.
+      _ = try? await engine.load(
+        url: url, startPosition: start > 0 ? start : nil, options: options)
+    }
+  }
+
+  private func stop() {
+    active = false
+    clip.isHidden = true
+    engine.stop()
+    cues = []
+    setCue("")
+    state = State(generation: state.generation)
+    publish(force: true)
+  }
+
+  /// Moves the picture under the player element. CSS pixels are points at the
+  /// webview's zoom, in the coordinates of its (unscrolled) document.
+  private func place(_ bounds: Bounds) {
+    guard let webview, let container = clip.superview else { return }
+    guard let visible = bounds.visible else {
+      clip.isHidden = true
+      return
+    }
+    let scrollView = webview.scrollView
+    let zoom = scrollView.zoomScale
+    func convert(_ r: Rect) -> CGRect {
+      let rect = CGRect(x: r.x * zoom, y: r.y * zoom, width: r.width * zoom, height: r.height * zoom)
+      return scrollView.convert(rect, to: container)
+    }
+    let full = convert(bounds.rect)
+    let shown = convert(visible)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    clip.frame = shown
+    surface.frame = full.offsetBy(dx: -shown.minX, dy: -shown.minY)
+    CATransaction.commit()
+    clip.isHidden = !active
+  }
+
+  // MARK: Events
+
+  private func observe() {
+    engine.$playbackPhase
+      .sink { [weak self] phase in self?.phaseChanged(phase) }
+      .store(in: &subscriptions)
+    engine.$state
+      .sink { [weak self] state in self?.stateChanged(state) }
+      .store(in: &subscriptions)
+    engine.$duration
+      .sink { [weak self] duration in
+        self?.state.duration = duration.isFinite && duration > 0 ? duration : nil
+        self?.publish()
+      }
+      .store(in: &subscriptions)
+    engine.$audioTracks
+      .sink { [weak self] tracks in
+        self?.state.audio = tracks.map { Track(id: $0.id, label: label($0)) }
+        self?.publish()
+      }
+      .store(in: &subscriptions)
+    engine.$activeAudioTrackIndex
+      .sink { [weak self] id in
+        self?.state.audioId = id
+        self?.publish()
+      }
+      .store(in: &subscriptions)
+    engine.$subtitleTracks
+      .sink { [weak self] tracks in
+        self?.state.subtitles = tracks.map { Track(id: $0.id, label: label($0)) }
+        self?.publish()
+      }
+      .store(in: &subscriptions)
+    engine.$activeSubtitleTrackIndex
+      .sink { [weak self] id in
+        self?.state.subtitleId = id
+        self?.publish()
+      }
+      .store(in: &subscriptions)
+    engine.$subtitleCues
+      .sink { [weak self] cues in
+        self?.cues = cues
+      }
+      .store(in: &subscriptions)
+    engine.clock.$currentTime
+      .sink { [weak self] time in self?.tick(time) }
+      .store(in: &subscriptions)
+    engine.clock.$sourceTime
+      .sink { [weak self] time in self?.showCue(at: time) }
+      .store(in: &subscriptions)
+    // The engine gave up on a live stream; the page reopens it.
+    engine.liveSourceReset
+      .sink { [weak self] in self?.fail("the live stream stopped") }
+      .store(in: &subscriptions)
+  }
+
+  private func phaseChanged(_ phase: PlaybackPhase) {
+    switch phase {
+    case .idle: state.phase = "idle"
+    case .loading: state.phase = "loading"
+    case .playing: state.phase = "playing"
+    case .paused: state.phase = "paused"
+    case .seeking, .rebuffering, .stalled: state.phase = "buffering"
+    case .ended: state.phase = "ended"
+    case .error: return
+    @unknown default: return
+    }
+    // Read after the phase changes; `canSeek` is not published.
+    DispatchQueue.main.async { [weak self] in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        self.state.canSeek = self.engine.canSeek
+        self.publish()
+      }
+    }
+    publish()
+  }
+
+  private func stateChanged(_ state: PlaybackState) {
+    switch state {
+    case .error(let message):
+      fail(message)
+    case .ended where live:
+      fail("the live stream ended")
+    default:
+      break
+    }
+  }
+
+  private func tick(_ time: Double) {
+    guard time.isFinite else { return }
+    state.position = max(0, time)
+    let now = Date()
+    if now.timeIntervalSince(lastTick) >= 0.5 {
+      lastTick = now
+      publish(force: true)
+    }
+  }
+
+  private func showCue(at time: Double) {
+    let text = cues.first { $0.startTime <= time && time < $0.endTime }?.text
+    setCue(text ?? "")
+  }
+
+  private func setCue(_ text: String) {
+    guard text != cue else { return }
+    cue = text
+    send("subtitle", Cue(generation: state.generation, text: text))
+  }
+
+  private func fail(_ message: String) {
+    guard active, !failed else { return }
+    failed = true
+    send("error", Failure(generation: state.generation, message: message))
+  }
+
+  /// Sends the state when it changed, or with `force` (position ticks).
+  private func publish(force: Bool = false) {
+    guard force || state != sent else { return }
+    if !active && state.phase != "idle" {
+      return
+    }
+    sent = state
+    send("state", state)
+  }
+
+  private func send<Payload: Encodable>(_ event: String, _ payload: Payload) {
+    guard let data = try? JSONEncoder().encode(Event(event: event, payload: payload)),
+      let json = String(data: data, encoding: .utf8)
+    else { return }
+    json.withCString { emit($0) }
+  }
+}
+
+/// "English · AC3 5.1", or the track's own title when it has one.
+private func label(_ track: TrackInfo) -> String {
+  let name: String? = track.name
+  if let name, !name.isEmpty {
+    return name
+  }
+  let language: String? = track.language
+  let codec: String? = track.codec
+  let parts = [
+    language.flatMap { Locale.current.localizedString(forLanguageCode: $0) ?? $0 },
+    codec.flatMap { $0.isEmpty ? nil : $0.uppercased() },
+  ].compactMap { $0 }
+  return parts.isEmpty ? "Track \(track.id)" : parts.joined(separator: " · ")
+}

@@ -40,7 +40,8 @@ pub fn run() {
             let state = Arc::new(AppState::new(listener.local_addr()?.port(), data_dir));
             app.manage(state.clone());
             let library = app.path().resource_dir()?.join(player::BUNDLED_LIBRARY);
-            if !library.is_file() {
+            // iOS plays through AetherEngine instead (player/ios.rs).
+            if !library.is_file() && cfg!(not(target_os = "ios")) {
                 log::warn!("{} not found; using webview playback", library.display());
             }
             app.manage(Player::new(Some(library).filter(|path| path.is_file())));
@@ -72,6 +73,7 @@ pub fn run() {
             player::player_set_bounds,
             player::player_set_info,
             player::player_stop,
+            player::player_control,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

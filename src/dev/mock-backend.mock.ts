@@ -278,10 +278,12 @@ const handlers: Record<string, (args: Args) => unknown> = {
     updateLibrary((library) => {
       library.categories = { ...library.categories, [catalogue as string]: prefs };
     }),
-  // Native playback needs libmpv in the desktop app; the mock uses the webview player.
-  player_available: () => false,
+  // Native playback needs libmpv in the desktop app; the mock uses the webview
+  // player, or a stand-in for the iOS player with `?ios` in the URL.
+  player_available: () => IOS,
+  ...fakeIosPlayer(),
   'plugin:app|version': () => '0.0.0-mock',
-  platform: () => 'macos',
+  platform: () => (IOS ? 'ios' : 'macos'),
   // The real updater would find no newer release for a dev build either.
   'plugin:updater|check': () => null,
   catalogue_get: ({ list }) => catalogue(list),
@@ -352,8 +354,145 @@ function catalogue(list: string) {
   return { updatedAt: seconds(), stale: false, items };
 }
 
+/**
+ * The iOS player for `?ios`: a <video> behind the page, where the native view
+ * would be, that reports like PlayerHost.swift, with made-up tracks and cues.
+ */
+function fakeIosPlayer(): Record<string, (args: Args) => unknown> {
+  let video: HTMLVideoElement | undefined;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let generation = 0;
+  let live = false;
+  let [audioId, subtitleId] = [1, null as number | null];
+  const place = ({ rect, visible }: Args) => {
+    if (!video) {
+      return;
+    }
+    video.hidden = !visible;
+    Object.assign(video.style, {
+      left: `${rect.x}px`,
+      top: `${rect.y}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+    });
+  };
+  const report = () => {
+    if (!video) {
+      return;
+    }
+    const phase = video.ended
+      ? 'ended'
+      : video.readyState < 3
+        ? 'loading'
+        : video.paused
+          ? 'paused'
+          : 'playing';
+    emit('player://state', {
+      generation,
+      phase,
+      position: video.currentTime,
+      duration: live || !Number.isFinite(video.duration) ? null : video.duration,
+      canSeek: !live,
+      audio: [
+        { id: 1, label: 'English · AAC' },
+        { id: 2, label: 'Greek · AC3' },
+      ],
+      audioId,
+      subtitles: [{ id: 3, label: 'English · SUBRIP' }],
+      subtitleId,
+    });
+    const line = Math.floor(video.currentTime / 4) % 2 === 0 ? 'A made-up subtitle line.' : '';
+    emit('player://subtitle', { generation, text: subtitleId ? line : '' });
+  };
+  return {
+    player_open: ({ media, bounds }) => {
+      if (!video) {
+        const backdrop = document.createElement('div');
+        Object.assign(backdrop.style, {
+          position: 'fixed',
+          inset: '0',
+          zIndex: '-2',
+          background: '#0e1116',
+          visibility: 'visible',
+        });
+        video = document.createElement('video');
+        Object.assign(video.style, {
+          position: 'fixed',
+          zIndex: '-1',
+          background: '#000',
+          // Like the native view, it is not part of the page, which hides in fullscreen.
+          visibility: 'visible',
+        });
+        video.muted = true;
+        video.playsInline = true;
+        document.body.append(backdrop, video);
+      }
+      ({ generation, live } = media);
+      video.src = media.url;
+      video.currentTime = media.start ?? 0;
+      void video.play();
+      place(bounds);
+      clearInterval(timer);
+      timer = setInterval(report, 500);
+    },
+    player_set_bounds: ({ bounds }) => place(bounds),
+    player_set_info: () => undefined,
+    player_progress: () =>
+      video && !video.hidden ? { position: video.currentTime, duration: video.duration } : null,
+    player_control: ({ control }) => {
+      if (!video) {
+        return;
+      }
+      switch (control.action) {
+        case 'play':
+          return void video.play();
+        case 'pause':
+          return video.pause();
+        case 'seek':
+          video.currentTime = control.position;
+          return;
+        case 'audio':
+          audioId = control.id;
+          return;
+        case 'subtitle':
+          subtitleId = control.id;
+          return;
+      }
+    },
+    player_stop: () => {
+      clearInterval(timer);
+      video?.pause();
+      video?.removeAttribute('src');
+      if (video) {
+        video.hidden = true;
+      }
+    },
+  };
+}
+
+const IOS = new URLSearchParams(location.search).has('ios');
+
+/** Enough of Tauri's event plugin for `listen` and for the mock to emit. */
+const callbacks = new Map<number, (event: unknown) => void>();
+const listeners: { event: string; handler: number }[] = [];
+let nextCallback = 1;
+handlers['plugin:event|listen'] = ({ event, handler }) => {
+  listeners.push({ event, handler });
+  return handler;
+};
+handlers['plugin:event|unlisten'] = () => undefined;
+function emit(event: string, payload: unknown): void {
+  for (const listener of listeners.filter((l) => l.event === event)) {
+    callbacks.get(listener.handler)?.({ event, id: listener.handler, payload });
+  }
+}
+
 (window as any).__TAURI_INTERNALS__ = {
-  transformCallback: () => 0,
+  transformCallback: (callback: (event: unknown) => void) => {
+    const id = nextCallback++;
+    callbacks.set(id, callback);
+    return id;
+  },
   invoke: async (cmd: string, args: Args = {}) => {
     const handler = handlers[cmd];
     if (!handler) {

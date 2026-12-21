@@ -82,6 +82,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+          targets: aarch64-apple-ios
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
@@ -96,5 +97,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
+      # The iPhone player's Rust side (src/player/ios.rs) only builds for iOS.
+      - name: Clippy for iOS
+        working-directory: src-tauri
+        run: cargo clippy --target aarch64-apple-ios -- -D warnings
       - working-directory: src-tauri
         run: cargo test

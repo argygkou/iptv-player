@@ -30,6 +30,30 @@ body {
   overflow: hidden;
 }
 
+// iOS: the native picture is behind the webview, whose own background is then
+// the app's (see ios/Player/PlayerHost.swift), so the page is transparent and
+// the player box shows the picture.
+html.native-underlay {
+  background: transparent;
+
+  body,
+  app-video-player {
+    background: transparent;
+  }
+}
+
+// In fullscreen anything else in the page would cover the picture.
+html.player-fullscreen {
+  body * {
+    visibility: hidden;
+  }
+
+  app-native-video-player,
+  app-native-video-player * {
+    visibility: visible;
+  }
+}
+
 input,
 select,
 button {
