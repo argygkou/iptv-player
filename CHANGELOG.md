@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0](https://github.com/argygkou/iptv-player/compare/v0.4.0...v0.5.0) (2026-12-21)
+
+
+### Features
+
+* fit the app to tablets and phones ([#25](https://github.com/argygkou/iptv-player/issues/25)) ([1412324](https://github.com/argygkou/iptv-player/commit/14123248622349a4285a87cdd94a08e03551590b))
+* play every format on iPhone with a native player ([#28](https://github.com/argygkou/iptv-player/issues/28)) ([9ab127a](https://github.com/argygkou/iptv-player/commit/9ab127a2a596734f7944bfe308ad01895e566c97))
+* prepare the app for iOS ([#27](https://github.com/argygkou/iptv-player/issues/27)) ([2fa4cf2](https://github.com/argygkou/iptv-player/commit/2fa4cf265e9ac1ec0117834c41acbed9c205c643))
+
 ## [0.4.0](https://github.com/argygkou/iptv-player/compare/v0.3.0...v0.4.0) (2026-11-09)
 
 
