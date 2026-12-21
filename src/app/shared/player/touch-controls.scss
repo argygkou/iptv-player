@@ -14,8 +14,8 @@
   flex-direction: column;
   justify-content: flex-end;
   // Clear of the notch and the home indicator in fullscreen.
-  padding: 0 max(0.5rem, env(safe-area-inset-right)) max(0.25rem, env(safe-area-inset-bottom))
-    max(0.5rem, env(safe-area-inset-left));
+  padding: 0 max(0.75rem, env(safe-area-inset-right)) max(0.25rem, env(safe-area-inset-bottom))
+    max(0.75rem, env(safe-area-inset-left));
   background: linear-gradient(transparent 55%, rgb(0 0 0 / 65%));
   color: #fff;
   opacity: 0;
@@ -75,11 +75,14 @@ svg {
     width: 32px;
   }
 
+  // Inside the arrow's circle, centred at 13 of its 24 units.
   span {
     position: absolute;
-    top: 52%;
+    top: 54%;
+    transform: translateY(-50%);
     font-size: 0.6rem;
     font-weight: 700;
+    line-height: 1;
   }
 }
 
