@@ -408,6 +408,10 @@ impl Native {
         mpv.observe_flag("pause").map_err(AppError::Playback)?;
         mpv.observe_flag("idle-active")
             .map_err(AppError::Playback)?;
+        // Movies are kept open on their last frame, so mpv never ends the file
+        // at its end: it pauses and sets `eof-reached` instead.
+        mpv.observe_flag("eof-reached")
+            .map_err(AppError::Playback)?;
         // These would shut mpv down for good (mpv's default `q`, `Q`, `Ctrl+w` and
         // media keys); the app owns the player's lifetime.
         for key in ["q", "Q", "Ctrl+w", "CLOSE_WIN", "POWER", "STOP"] {
@@ -501,17 +505,17 @@ fn forward_events(
             Some(mpv::Event::StartFile) => tracker.started(),
             Some(mpv::Event::EndFile(ended)) => {
                 let error = match ended {
-                    mpv::Ended::Eof => {
-                        if let Some(generation) = tracker.finished() {
-                            let _ = app.emit("player://ended", PlaybackEnded { generation });
-                        }
-                        None
-                    }
+                    mpv::Ended::Eof => None,
                     mpv::Ended::Error(message) => Some(message),
                 };
                 let failures = &app.state::<Arc<AppState>>().upstream_failures;
                 if let Some(payload) = tracker.ended(error, |path| failures.status(path)) {
                     let _ = app.emit("player://error", payload);
+                }
+            }
+            Some(mpv::Event::Flag(name, true)) if name == "eof-reached" => {
+                if let Some(generation) = tracker.finished() {
+                    let _ = app.emit("player://ended", PlaybackEnded { generation });
                 }
             }
             Some(mpv::Event::Flag(name, value)) if name == "fullscreen" => {
