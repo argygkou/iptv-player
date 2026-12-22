@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.0](https://github.com/argygkou/iptv-player/compare/v0.6.0...v0.7.0) (2026-12-22)
+
+
+### Features
+
+* new app icon on Windows, Mac and iPhone ([#33](https://github.com/argygkou/iptv-player/issues/33)) ([4caf4ae](https://github.com/argygkou/iptv-player/commit/4caf4aef3aad592673398205411881e7dd600066))
+* play the next episode, zap channels and restyle the iPhone controls ([#36](https://github.com/argygkou/iptv-player/issues/36)) ([c73f65b](https://github.com/argygkou/iptv-player/commit/c73f65b7137bdcf0a87f77135d2956dd8d970685))
+* redesign the app ([#35](https://github.com/argygkou/iptv-player/issues/35)) ([47e63c3](https://github.com/argygkou/iptv-player/commit/47e63c3036692c6dd2f81eab3c215bd60ca39b8c))
+
 ## [0.6.0](https://github.com/argygkou/iptv-player/compare/v0.5.0...v0.6.0) (2026-12-22)
 
 
