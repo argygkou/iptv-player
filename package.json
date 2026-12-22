@@ -14,7 +14,8 @@
     "prebundle": "node scripts/fetch-libmpv.mjs",
     "bundle": "tauri build",
     "fetch-libmpv": "node scripts/fetch-libmpv.mjs",
-    "ios:init": "cd src-tauri && tauri ios init"
+    "ios:init": "cd src-tauri && tauri ios init",
+    "ios:install": "node scripts/install-iphone.mjs"
   },
   "private": true,
   "dependencies": {

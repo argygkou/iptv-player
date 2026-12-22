@@ -3,7 +3,7 @@
 A desktop IPTV player for providers that use **Xtream Codes** logins (server URL, username, password).
 Live TV with now/next, a TV guide grid, movies and series, built with **Tauri 2** (Rust) and **Angular 22**.
 
-Runs on Windows and macOS; Linux and iOS are planned (see [Roadmap](#roadmap)).
+Runs on Windows, macOS and [iPhone](#iphone) (built from source); Linux is planned (see [Roadmap](#roadmap)).
 
 ## Features
 
@@ -178,6 +178,23 @@ To develop on a Mac, install the Xcode Command Line Tools (`xcode-select --insta
 relinked to load from there), and `npm run bundle` writes the app and `.dmg` under `src-tauri/target/release/bundle`.
 Delete `src-tauri/lib` after upgrading mpv with Homebrew to bundle the new version.
 
+## iPhone
+
+The iPhone app is not published; it is built on a Mac and installed on your own phone. It needs Xcode 27 with your
+Apple ID signed in (**Xcode > Settings > Accounts**), Rust with `rustup target add aarch64-apple-ios`, and an iPhone on
+iOS 17.4 or later, paired with the Mac and with Developer Mode on. Then:
+
+```sh
+npm run ios:install
+```
+
+This generates the Xcode project, builds, signs and installs the app. The first time, trust the developer on the phone
+under **Settings > General > VPN & Device Management**. With a free Apple ID the app stops opening after 7 days; the
+command prints when, and running it again renews it without losing the app's data.
+
+[AetherEngine](https://github.com/superuser404notfound/AetherEngine) (LGPL-3.0) plays the video, in a view behind the
+page (`src-tauri/ios/Player`).
+
 ## Known limitations
 
 - The player controls are [ModernZ](https://github.com/Samillion/ModernZ) (LGPL-2.1), bundled in `mpv/` next to the
@@ -189,10 +206,10 @@ Delete `src-tauri/lib` after upgrading mpv with Homebrew to bundle the new versi
   records it. It is built for Apple Silicon only and for the build machine's macOS version (currently 26), so on
   Intel Macs and older macOS versions the app uses the webview player, which plays live TV, MP4 and HLS but not
   MKV files or AC3/DTS audio. The log says why libmpv did not load.
-- Native playback covers Windows and macOS; elsewhere the webview player is used, with its codec limits.
+- Native playback covers Windows, macOS and iPhone; elsewhere the webview player is used, with its codec limits.
 - If a panel expects catch-up start times in UTC rather than its own time zone, recordings start at the wrong
   hour; none seen so far.
 
 ## Roadmap
 
-1. Linux packages (`.deb`, AppImage) with native playback, then iOS through Tauri's mobile target.
+1. Linux packages (`.deb`, AppImage) with native playback.
