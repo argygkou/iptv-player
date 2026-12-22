@@ -19,14 +19,17 @@ import {
 } from '../../core/library/library.models';
 import { XtreamApi } from '../../core/xtream/xtream-api';
 import { VodInfo } from '../../core/xtream/xtream.models';
+import { Icon } from '../../shared/icon';
 import { FavouriteButton } from '../../shared/favourite-button';
 import { VideoPlayer } from '../../shared/player/video-player';
 
 @Component({
   selector: 'app-movie-detail-page',
-  imports: [FavouriteButton, VideoPlayer],
+  imports: [FavouriteButton, Icon, VideoPlayer],
   template: `
-    <button type="button" class="back" (click)="location.back()">← Back</button>
+    <button type="button" class="back" (click)="location.back()">
+      <svg appIcon="back"></svg>Back
+    </button>
     @if (details.hasValue()) {
       @let movie = details.value();
       @if (playing(); as playing) {

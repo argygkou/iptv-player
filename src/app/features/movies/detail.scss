@@ -9,17 +9,30 @@
 }
 
 .back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   align-self: flex-start;
+  padding-left: 0.5rem;
+  border: 0;
+  color: var(--text-muted);
+
+  svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
 }
 
 .hero {
   display: flex;
   gap: 2rem;
-  padding: 2rem;
-  border-radius: calc(var(--radius) * 2);
+  padding: 2.25rem;
+  border-radius: 18px;
   background-color: var(--surface);
   // Without a --backdrop the declaration is invalid and there is no image.
-  background-image: linear-gradient(90deg, var(--bg) 35%, transparent), var(--backdrop);
+  background-image:
+    linear-gradient(90deg, rgb(10 12 16 / 96%) 30%, rgb(10 12 16 / 55%) 60%, transparent),
+    var(--backdrop);
   background-size: cover;
   background-position: center right;
 }
@@ -40,6 +53,9 @@
 
   h1 {
     margin: 0;
+    font-size: 2.4rem;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
   }
 
   p {
@@ -89,7 +105,7 @@
     gap: 1rem;
     padding: 1rem;
     // The text spans the full width here, so the whole picture is dimmed.
-    background-image: linear-gradient(0deg, var(--bg) 40%, rgb(14 17 22 / 75%)), var(--backdrop);
+    background-image: linear-gradient(0deg, var(--bg) 40%, rgb(10 12 16 / 75%)), var(--backdrop);
   }
 
   .cover {

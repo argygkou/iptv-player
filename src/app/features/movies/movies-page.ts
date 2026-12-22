@@ -7,16 +7,17 @@ import { CatalogueStore, inCategory } from '../../core/xtream/catalogue-store';
 import { CatalogueRefresh } from '../../shared/catalogue-refresh';
 import { ClearHistory } from '../../shared/clear-history';
 import { hiddenCategoryIds, withoutHidden } from '../../shared/category-groups';
-import { categoryLabel, CategoryDrawer } from '../../shared/category-drawer';
+import { CategoryDrawer } from '../../shared/category-drawer';
 import { CategoryList } from '../../shared/category-list';
-import { CategoryToggle } from '../../shared/category-toggle';
+import { CategoryChips } from '../../shared/category-chips';
 import { PosterGrid, PosterItem } from '../../shared/poster-grid';
+import { ResumeBanner } from '../../shared/resume-banner';
 import { CONTINUE, FAVOURITES, isSavedList } from '../../shared/saved-lists';
 import { filterByName } from '../../shared/search';
 
 @Component({
   selector: 'app-movies-page',
-  imports: [CatalogueRefresh, CategoryList, CategoryToggle, ClearHistory, PosterGrid],
+  imports: [CatalogueRefresh, CategoryChips, CategoryList, ClearHistory, PosterGrid, ResumeBanner],
   template: `
     <app-category-list
       #categoryList
@@ -36,31 +37,49 @@ import { filterByName } from '../../shared/search';
     }
     <!-- The drawer is modal: the page behind it is out of reach while it is open. -->
     <section class="content" [inert]="drawer.open()">
-      <div class="toolbar">
-        <button
-          appCategoryToggle
-          #toggle
-          [label]="categoryLabel()"
-          [expanded]="drawer.open()"
-          (click)="drawer.toggle(categoryList, toggle)"
-        ></button>
-        <input
-          #searchBox
-          type="search"
-          placeholder="Search movies"
-          [value]="search()"
-          (input)="search.set($any($event.target).value)"
-        />
-        <span class="count">{{ items().length }} titles</span>
-        @if (continuing(); as continuing) {
-          <app-clear-history
-            list="Continue watching"
-            [items]="continuing"
-            (cleared)="searchBox.focus()"
+      <div class="head">
+        <div class="heading">
+          <h1>Movies</h1>
+          <span class="count">{{ items().length }} titles</span>
+          @if (continuing(); as continuing) {
+            <app-clear-history
+              list="Continue watching"
+              [items]="continuing"
+              (cleared)="searchBox.focus()"
+            />
+          }
+        </div>
+        <div class="filters">
+          <app-category-chips
+            #toggle
+            kind="movie"
+            [extras]="extras"
+            [categories]="categories.value()"
+            [selected]="category()"
+            [expanded]="drawer.open()"
+            (selectedChange)="selectCategory($event)"
+            (drawerToggle)="drawer.toggle(categoryList, toggle)"
           />
-        }
+          <input
+            #searchBox
+            type="search"
+            placeholder="Search movies"
+            aria-label="Search movies"
+            [value]="search()"
+            (input)="search.set($any($event.target).value)"
+          />
+        </div>
       </div>
       <div class="scroll">
+        @if (banner(); as banner) {
+          <app-resume-banner
+            [watched]="banner.watched"
+            [title]="banner.title"
+            [subtitle]="banner.subtitle"
+            [link]="banner.link"
+            [queryParams]="banner.queryParams"
+          />
+        }
         @if (saved(); as saved) {
           <app-poster-grid [items]="saved" />
         } @else if (movies.isLoading()) {
@@ -73,7 +92,7 @@ import { filterByName } from '../../shared/search';
       </div>
     </section>
   `,
-  styleUrl: '../../shared/catalogue-layout.scss',
+  styleUrls: ['../../shared/catalogue-layout.scss', '../../shared/catalogue-page.scss'],
 })
 export class MoviesPage {
   private readonly catalogue = inject(CatalogueStore);
@@ -87,9 +106,6 @@ export class MoviesPage {
   protected readonly drawer = new CategoryDrawer();
   protected readonly categories = this.catalogue.movieCategories.load();
   protected readonly movies = this.catalogue.movies.load();
-  protected readonly categoryLabel = computed(() =>
-    categoryLabel(this.category(), this.extras, this.categories.value()),
-  );
   protected readonly lists = [this.categories, this.movies];
   /** What "Continue watching" holds, when that list is selected. */
   protected readonly continuing = computed(() =>
@@ -97,6 +113,19 @@ export class MoviesPage {
       ? this.library.continueWatching().filter((w) => w.kind === 'movie')
       : null,
   );
+  /** The movie to pick up again, above "All". */
+  protected readonly banner = computed(() => {
+    const watched = this.library.continueWatching().find((w) => w.kind === 'movie');
+    return this.category() === undefined && !this.search() && watched
+      ? {
+          watched,
+          title: watched.name,
+          subtitle: undefined,
+          link: ['/movies', watched.id],
+          queryParams: { play: '1' },
+        }
+      : null;
+  });
   /** "All" leaves out the categories the user hid. */
   private readonly listed = computed(() => {
     const category = this.category();

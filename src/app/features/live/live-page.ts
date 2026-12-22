@@ -34,9 +34,9 @@ import { XtreamApi } from '../../core/xtream/xtream-api';
 import { LiveStream, Programme } from '../../core/xtream/xtream.models';
 import { CatalogueRefresh } from '../../shared/catalogue-refresh';
 import { hiddenCategoryIds, withoutHidden } from '../../shared/category-groups';
-import { categoryLabel, CategoryDrawer } from '../../shared/category-drawer';
+import { CategoryDrawer } from '../../shared/category-drawer';
 import { CategoryList } from '../../shared/category-list';
-import { CategoryToggle } from '../../shared/category-toggle';
+import { CategoryChips } from '../../shared/category-chips';
 import { ClearHistory } from '../../shared/clear-history';
 import { FavouriteButton } from '../../shared/favourite-button';
 import { Icon } from '../../shared/icon';
@@ -55,8 +55,6 @@ const CATCHUP_LIST_HOURS = 24;
 const UPCOMING_HOURS = 12;
 /** Channels rendered at a time; more are added on scroll. */
 const CHANNEL_PAGE = 200;
-/** Pinned categories offered as chips beside the saved lists; the rest are in the drawer. */
-const PINNED_CHIPS = 4;
 /** How often the channel rows' "on now" is fetched again, and how far ahead. */
 const ROW_GUIDE_EVERY = 30 * 60 * 1000;
 const ROW_GUIDE_AHEAD = 3 * HOUR;
@@ -73,7 +71,7 @@ interface OnNow {
   imports: [
     CatalogueRefresh,
     CategoryList,
-    CategoryToggle,
+    CategoryChips,
     ClearHistory,
     FavouriteButton,
     Icon,
@@ -114,8 +112,7 @@ export class LivePage {
   protected readonly favouritesId = FAVOURITES.id;
   protected readonly recentId = RECENT.id;
 
-  /** Categories open as a drawer at every width, so the player gets their column. */
-  protected readonly drawer = new CategoryDrawer({ always: true });
+  protected readonly drawer = new CategoryDrawer();
   /**
    * On phones, what the space under the player shows. Back to the channels
    * whenever nothing plays, since the switch is only shown with a channel.
@@ -129,26 +126,6 @@ export class LivePage {
   /** Every channel; the categories and the saved lists pick from it. */
   protected readonly streams = this.catalogue.liveStreams.load();
   protected readonly lists = [this.categories, this.streams];
-  protected readonly categoryLabel = computed(() =>
-    categoryLabel(this.category(), this.extras, this.categories.value()),
-  );
-  /** The first pinned categories, as chips after the saved lists. */
-  protected readonly pinnedChips = computed(() => {
-    const byId = new Map(this.categories.value().map((c) => [c.category_id, c]));
-    return this.library
-      .categoryPrefs('live')
-      .pinned.flatMap((id) => byId.get(id) ?? [])
-      .slice(0, PINNED_CHIPS);
-  });
-  /** The drawer button names the category only when no chip shows it. */
-  protected readonly drawerLabel = computed(() => {
-    const category = this.category();
-    const inChips =
-      category === undefined ||
-      isSavedList(category) ||
-      this.pinnedChips().some((c) => c.category_id === category);
-    return inChips ? 'Categories' : this.categoryLabel();
-  });
   private readonly listed = computed(() => {
     const streams = this.streams.value();
     const category = this.category();

@@ -1,0 +1,40 @@
+// The movie and series pages: chips and search share a row on wide windows,
+// and the resume banner sits above the posters.
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  app-category-chips {
+    flex: 1;
+    min-width: 0;
+  }
+
+  input {
+    flex: none;
+    width: 280px;
+  }
+}
+
+app-resume-banner {
+  display: block;
+  margin: 0.5rem 1rem 0.5rem;
+}
+
+@media (max-width: 799px) {
+  .filters {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 0.75rem;
+
+    input {
+      width: 100%;
+    }
+  }
+}
+
+@media (max-width: 599px) {
+  app-resume-banner {
+    margin: 0.5rem 0.75rem;
+  }
+}

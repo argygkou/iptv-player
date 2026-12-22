@@ -1,4 +1,4 @@
-import { afterNextRender, DestroyRef, inject, Injector, signal } from '@angular/core';
+import { afterNextRender, inject, Injector, signal } from '@angular/core';
 
 import { Category } from '../core/xtream/xtream.models';
 import { ExtraCategory } from './category-list';
@@ -20,25 +20,13 @@ export function categoryLabel(
 }
 
 /**
- * Opens and closes the category list on windows too narrow to show it beside
- * the content (see catalogue-layout.scss), or at every width with `always`.
- * Create it in a component field.
+ * Opens and closes the category list, which opens over the page as a drawer
+ * (see catalogue-layout.scss). Create it in a component field.
  */
 export class CategoryDrawer {
   private readonly injector = inject(Injector);
 
   readonly open = signal(false);
-
-  constructor(options: { always?: boolean } = {}) {
-    // Past the breakpoint the list is back in the layout, and an open drawer
-    // would leave the page inert.
-    const wide = options.always ? undefined : globalThis.matchMedia?.('(min-width: 1024px)');
-    if (wide) {
-      const close = (event: MediaQueryListEvent) => event.matches && this.open.set(false);
-      wide.addEventListener('change', close);
-      inject(DestroyRef).onDestroy(() => wide.removeEventListener('change', close));
-    }
-  }
 
   /** Opens the list with focus in its filter box. */
   show(list: { focusFilter(): void }): void {

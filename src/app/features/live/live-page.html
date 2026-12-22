@@ -36,46 +36,16 @@
       [value]="search()"
       (input)="search.set($any($event.target).value)"
     />
-    <div class="chips" role="group" aria-label="Channel lists">
-      <button
-        type="button"
-        class="chip"
-        [attr.aria-pressed]="category() === undefined"
-        (click)="selectCategory(null)"
-      >
-        All
-      </button>
-      @for (extra of extras; track extra.id) {
-        <button
-          type="button"
-          class="chip"
-          [attr.aria-pressed]="category() === extra.id"
-          (click)="selectCategory(extra.id)"
-        >
-          {{ extra.id === recentId ? 'Recent' : extra.label }}
-        </button>
-      }
-      @for (pinned of pinnedChips(); track pinned.category_id) {
-        <button
-          type="button"
-          class="chip"
-          [attr.aria-pressed]="category() === pinned.category_id"
-          (click)="selectCategory(pinned.category_id)"
-        >
-          {{ pinned.category_name }}
-        </button>
-      }
-      <button
-        appCategoryToggle
-        #toggle
-        class="chip"
-        [always]="true"
-        [label]="drawerLabel()"
-        [expanded]="drawer.open()"
-        [attr.aria-pressed]="drawerLabel() !== 'Categories'"
-        (click)="drawer.toggle(categoryList, toggle)"
-      ></button>
-    </div>
+    <app-category-chips
+      #toggle
+      kind="live"
+      [extras]="extras"
+      [categories]="categories.value()"
+      [selected]="category()"
+      [expanded]="drawer.open()"
+      (selectedChange)="selectCategory($event)"
+      (drawerToggle)="drawer.toggle(categoryList, toggle)"
+    />
   </div>
   <ul class="scroll">
     @if (streams.isLoading()) {

@@ -2,77 +2,13 @@
   // The category drawer covers exactly this column: on Windows and macOS the
   // picture is a native view above the page, which nothing can cover.
   --channels-width: clamp(300px, 24vw, 380px);
+  --drawer-width: var(--channels-width);
 
-  position: relative;
   grid-template-columns: var(--channels-width) minmax(0, 1fr);
-}
-
-// The categories open as a drawer at every width (see catalogue-layout.scss).
-app-category-list {
-  display: none;
-}
-
-app-category-list.open {
-  display: flex;
-  position: absolute;
-  inset: 0 auto 0 0;
-  z-index: 20;
-  width: var(--channels-width);
-  box-sizing: border-box;
-  background: var(--bg);
-}
-
-.scrim {
-  display: block;
-  position: absolute;
-  inset: 0;
-  z-index: 19;
-  background: rgb(0 0 0 / 55%);
 }
 
 .channels {
   border-right: 1px solid var(--border);
-}
-
-.head {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 1.1rem 1rem 0.6rem;
-
-  input {
-    width: 100%;
-    box-sizing: border-box;
-  }
-}
-
-.heading {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-
-  h1 {
-    margin: 0;
-    font-size: 1.45rem;
-    letter-spacing: -0.01em;
-  }
-
-  .count {
-    flex: 1;
-    color: var(--text-muted);
-    font-size: 0.85rem;
-  }
-}
-
-.chips {
-  display: flex;
-  gap: 0.4rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-
-  .category-toggle {
-    flex: none;
-  }
 }
 
 .channels ul {
@@ -419,7 +355,7 @@ $guide-width: 380px;
 // Compact: the player pinned on top, with the channels or the guide under it.
 @media (max-width: 599px) {
   :host {
-    --channels-width: 100%;
+    --drawer-width: 100%;
 
     display: flex;
     flex-direction: column;
@@ -429,10 +365,6 @@ $guide-width: 380px;
     flex: 1;
     min-height: 0;
     border-right: 0;
-  }
-
-  .head {
-    padding: 0.5rem 1rem 0.4rem;
   }
 
   // The tab says where we are, and the top bar has room for the count.
