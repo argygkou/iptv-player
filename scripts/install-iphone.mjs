@@ -15,6 +15,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { copyIosIcons } from './ios-icons.mjs';
+
 const TAURI = join(dirname(fileURLToPath(import.meta.url)), '..', 'src-tauri');
 const PROJECT = join(TAURI, 'gen', 'apple');
 
@@ -101,6 +103,7 @@ function main() {
   // Generated from ios/project.yml, which may have changed, and the team.
   rmSync(PROJECT, { recursive: true, force: true });
   run('npx', ['tauri', 'ios', 'init']);
+  copyIosIcons();
   run('npx', ['tauri', 'ios', 'build', '--export-method', 'debugging']);
 
   const output = join(PROJECT, 'build');
