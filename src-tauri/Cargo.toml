@@ -10,15 +10,15 @@ rust-version = "1.90"
 
 [lib]
 name = "infinite_iptv_lib"
-# No cdylib: only Android needs one, and on iOS it cannot link, as Tauri's Swift
-# code is only there when Xcode links the app.
-crate-type = ["staticlib", "rlib"]
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2.7.1", features = [] }
 
 [dependencies]
-tauri = { version = "2.12.1", features = [] }
+# Before 2.12.3, release builds for iOS do not link with Swift 6.4: Tauri's Swift
+# entry points were not public.
+tauri = { version = "2.12.3", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-process = "2"
 serde = { version = "1.0", features = ["derive"] }
