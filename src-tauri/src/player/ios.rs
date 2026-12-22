@@ -20,6 +20,7 @@ use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use super::{Entry, PlaybackError, Progress, lock, unavailable};
 use crate::error::{AppError, AppResult};
+use crate::proxy::Relay;
 use crate::state::AppState;
 
 /// The Swift host's entry points; matches `struct iptv_player_host` in register.c.
@@ -168,6 +169,15 @@ extern "C" fn on_event(json: *const c_char) {
                     status,
                 },
             );
+        }
+        // Play was pressed on the lock screen. iOS closed the relay's socket if
+        // it had suspended the app, and the player needs it to go on.
+        "resume" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                app.state::<Relay>().ensure_listening().await;
+                command(serde_json::json!({ "type": "play" }));
+            });
         }
         other => {
             let _ = app.emit(&format!("player://{other}"), payload);
