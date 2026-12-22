@@ -468,9 +468,15 @@ export class LivePage {
     });
   }
 
+  /**
+   * Keeps the open category in the link, so a channel picked from the
+   * favourites does not move the list to its own category; a search result
+   * opens its own.
+   */
   protected selectChannel(stream: LiveStream): void {
+    const category = this.search() ? this.categoryId(stream) : this.category();
     void this.router.navigate([], {
-      queryParams: { channel: String(stream.stream_id), catchup: null, until: null },
+      queryParams: { category, channel: String(stream.stream_id), catchup: null, until: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
