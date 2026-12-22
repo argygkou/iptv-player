@@ -191,6 +191,15 @@ impl Tracker {
         *lock(&self.current) = next;
     }
 
+    /// The `player_open` call whose movie or episode just played to its end;
+    /// `None` for live streams, whose end is an error.
+    fn finished(&self) -> Option<u64> {
+        lock(&self.current)
+            .as_ref()
+            .filter(|entry| !entry.live)
+            .map(|entry| entry.generation)
+    }
+
     /// What to tell the webview when the current file ends by itself. A movie
     /// reaching its end is normal; a live stream ending means it was lost.
     /// `status` gives the panel's failing HTTP status for a relay path.
@@ -216,6 +225,13 @@ impl Tracker {
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Payload of the `player://ended` event: a movie or episode played to its end.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(not(native), allow(dead_code))]
+struct PlaybackEnded {
+    generation: u64,
 }
 
 /// Payload of the `player://error` event.
@@ -485,7 +501,12 @@ fn forward_events(
             Some(mpv::Event::StartFile) => tracker.started(),
             Some(mpv::Event::EndFile(ended)) => {
                 let error = match ended {
-                    mpv::Ended::Eof => None,
+                    mpv::Ended::Eof => {
+                        if let Some(generation) = tracker.finished() {
+                            let _ = app.emit("player://ended", PlaybackEnded { generation });
+                        }
+                        None
+                    }
                     mpv::Ended::Error(message) => Some(message),
                 };
                 let failures = &app.state::<Arc<AppState>>().upstream_failures;
@@ -934,6 +955,16 @@ mod tests {
         tracker.started();
         let error = tracker.ended(Some("loading failed".into()), no_status);
         assert_eq!(error.map(|e| e.generation), Some(2));
+    }
+
+    #[test]
+    fn movies_that_play_to_the_end_are_finished() {
+        let tracker = tracker_with(&[movie(), channel()]);
+        assert_eq!(tracker.finished(), None);
+        tracker.started();
+        assert_eq!(tracker.finished(), Some(1));
+        tracker.started();
+        assert_eq!(tracker.finished(), None);
     }
 
     #[test]

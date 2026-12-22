@@ -88,6 +88,8 @@ export class NativePlayback {
   readonly error = signal<StreamFailure | null>(null);
   /** The iOS player's state for the current stream; `null` until it reports. */
   readonly state = signal<PlayerState | null>(null);
+  /** Bumped when the current movie or episode plays to its end. */
+  readonly ended = signal(0);
   /** The subtitle line to show now; the iOS player leaves drawing it to the page. */
   readonly subtitle = signal('');
 
@@ -177,7 +179,18 @@ export class NativePlayback {
     void listen<boolean>('player://fullscreen', ({ payload }) => this.fullscreen.set(payload));
     void listen<PlayerState>('player://state', ({ payload }) => {
       if (payload.generation === this.generation) {
+        // The iOS player says so in its state; mpv sends `player://ended`.
+        // Live streams have no duration: their end is an error, not a finish.
+        const finished = payload.phase === 'ended' && !!payload.duration;
+        if (finished && this.state()?.phase !== 'ended') {
+          this.ended.update((n) => n + 1);
+        }
         this.state.set(payload);
+      }
+    });
+    void listen<{ generation: number }>('player://ended', ({ payload }) => {
+      if (payload.generation === this.generation) {
+        this.ended.update((n) => n + 1);
       }
     });
     void listen<{ generation: number; text: string }>('player://subtitle', ({ payload }) => {

@@ -1,5 +1,6 @@
 import { DatePipe, formatDate } from '@angular/common';
 import {
+  afterNextRender,
   afterRenderEffect,
   Component,
   computed,
@@ -7,6 +8,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   LOCALE_ID,
@@ -65,6 +67,9 @@ const CHANNEL_PAGE = 200;
 /** How often the channel rows' "on now" is fetched again, and how far ahead. */
 const ROW_GUIDE_EVERY = 30 * 60 * 1000;
 const ROW_GUIDE_AHEAD = 3 * HOUR;
+
+/** How far a finger must travel on the player to change the channel, in CSS pixels. */
+const SWIPE_DISTANCE = 60;
 
 /** What a channel row shows about the programme on now. */
 interface OnNow {
@@ -416,11 +421,24 @@ export class LivePage {
   constructor() {
     // Theatre mode belongs to this page; other pages get the rail back.
     inject(DestroyRef).onDestroy(() => this.theatre.on.set(false));
-    // With nothing playing there is nothing to watch in theatre mode.
+    // With nothing playing there is nothing to watch in theatre mode. A phone
+    // turned sideways is a small TV: the picture fills it, and swipes zap.
+    const landscape = signal(this.landscape.matches);
+    const turned = (event: MediaQueryListEvent) => landscape.set(event.matches);
+    this.landscape.addEventListener('change', turned);
+    inject(DestroyRef).onDestroy(() => this.landscape.removeEventListener('change', turned));
     effect(() => {
-      if (!this.item()) {
-        untracked(() => this.theatre.on.set(false));
-      }
+      const [playing, sideways] = [!!this.item(), landscape()];
+      untracked(() => {
+        if (!playing) {
+          this.theatre.on.set(false);
+          this.wasLandscape = false;
+        } else if (sideways !== this.wasLandscape) {
+          // Only on turning, so T still works either way round.
+          this.theatre.on.set(sideways);
+          this.wasLandscape = sideways;
+        }
+      });
     });
     // A category opened from a link (the guide, My List) becomes the last used too.
     effect(() => {
@@ -458,6 +476,68 @@ export class LivePage {
       this.theatre.toggle();
     } else if (event.key === 'Escape' && this.theatre.on() && !this.drawer.open()) {
       this.theatre.on.set(false);
+    } else if (
+      (event.key === 'PageUp' || event.key === 'PageDown') &&
+      this.item() &&
+      !this.drawer.open()
+    ) {
+      event.preventDefault();
+      this.zap(event.key === 'PageDown' ? 1 : -1);
+    }
+  }
+
+  /**
+   * Channel up or down in the list shown: Page Up / Page Down, or a swipe on
+   * the player in landscape on a phone. From the last channel it wraps round.
+   */
+  protected zap(step: 1 | -1): void {
+    const list = this.visibleStreams();
+    if (!list.length) {
+      return;
+    }
+    const index = list.findIndex((s) => this.channelId(s) === this.channel());
+    const next = list[(index + step + list.length) % list.length];
+    // Keep the channel in the rendered page of the list, so it can be scrolled to.
+    const position = list.indexOf(next);
+    if (position >= this.channelLimit()) {
+      this.channelLimit.set(position + 1);
+    }
+    this.selectChannel(next);
+    afterNextRender(
+      () => {
+        this.host
+          .querySelector('.channels .active')
+          ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private readonly landscape = matchMedia('(orientation: landscape) and (max-height: 599px)');
+  private wasLandscape = false;
+  private swipeStart: { x: number; y: number } | null = null;
+
+  protected onTouchStart(event: TouchEvent): void {
+    const touch = event.touches[0];
+    this.swipeStart =
+      event.touches.length === 1 && this.landscape.matches && !this.recording()
+        ? { x: touch.clientX, y: touch.clientY }
+        : null;
+  }
+
+  /** A vertical swipe on the player in landscape changes the channel, like a TV remote. */
+  protected onTouchEnd(event: TouchEvent): void {
+    const start = this.swipeStart;
+    this.swipeStart = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch) {
+      return;
+    }
+    const [dx, dy] = [touch.clientX - start.x, touch.clientY - start.y];
+    if (Math.abs(dy) > SWIPE_DISTANCE && Math.abs(dy) > Math.abs(dx) * 2) {
+      this.zap(dy < 0 ? 1 : -1);
     }
   }
 

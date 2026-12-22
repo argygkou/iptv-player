@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -74,6 +75,8 @@ export class NativeVideoPlayer {
   readonly onProgress = input<(progress: Progress) => void>();
   /** Without it, mpv goes back to the file's own title. */
   readonly info = input<PlayerInfo>();
+  /** A movie or episode played to its end. */
+  readonly ended = output<void>();
 
   protected readonly playback = inject(NativePlayback);
   /** Bumped to reopen the stream: reopening the same URL is not a change of `src`. */
@@ -89,6 +92,14 @@ export class NativeVideoPlayer {
 
   constructor() {
     const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+    // Only ends after this player opened count.
+    const endedBefore = this.playback.ended();
+    effect(() => {
+      if (this.playback.ended() !== endedBefore) {
+        untracked(() => this.ended.emit());
+      }
+    });
 
     // Reads the position one last time and stops sampling it.
     let finish: (() => void) | undefined;

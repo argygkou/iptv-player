@@ -59,6 +59,7 @@
           aria-label="Position"
           [max]="duration()"
           [value]="position()"
+          [style.--played.%]="duration() ? (position() / duration()!) * 100 : 0"
           [attr.aria-valuetext]="formatTime(position()) + ' of ' + formatTime(duration() ?? 0)"
           (input)="dragged($event)"
           (change)="seek($event)"

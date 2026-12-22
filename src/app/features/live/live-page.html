@@ -98,6 +98,8 @@
       [live]="!recording()"
       [item]="recording() ? undefined : item()"
       [info]="playerInfo()"
+      (touchstart)="onTouchStart($event)"
+      (touchend)="onTouchEnd($event)"
     />
   } @else {
     <div class="idle">
