@@ -205,8 +205,8 @@ page (`src-tauri/ios/Player`).
 Sound keeps playing when the phone locks, with the title, picture and controls on the lock screen and in Control Center.
 Leaving the app while a stream plays moves it to a Picture in Picture window, which the player's button opens too. The
 window closes when you leave the player's page or the stream has to reconnect, and most subtitles do not show in it.
-After about 15 seconds paused in the background iOS makes the app let go of the video: go back to the app to play it
-again, as the lock screen's button no longer can.
+After about 15 seconds paused in the background the app lets go of the video, as iOS requires. The lock screen's play
+button then opens the stream again, which takes a few seconds: a movie where it was, a live channel live.
 
 ## Known limitations
 

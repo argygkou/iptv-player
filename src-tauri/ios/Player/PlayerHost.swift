@@ -8,6 +8,7 @@
 // callback for events, then `iptv_player_send` with one JSON message per call
 // (see src-tauri/src/player/ios.rs for both ends of the protocol).
 
+import AVFAudio
 import AetherEngine
 import Combine
 import MediaPlayer
@@ -102,6 +103,11 @@ private struct Cue: Encodable, Equatable {
   let text: String
 }
 
+/// Play was pressed on the lock screen; Rust answers with `play`.
+private struct Resume: Encodable {
+  let generation: UInt64
+}
+
 private struct Event<Payload: Encodable>: Encodable {
   let event: String
   let payload: Payload
@@ -140,8 +146,10 @@ final class PlayerHost {
   private var active = false
   private var live = false
   private var url: URL?
-  /// Whether a stream that iOS let go of is being opened again, to play.
+  /// Whether a stream that iOS let go of is being opened again, and whether to
+  /// play it then: it may be paused again meanwhile.
   private var resuming = false
+  private var wantsPlay = false
   /// One failure per stream: the engine reports some twice.
   private var failed = false
   private var state = State()
@@ -150,6 +158,9 @@ final class PlayerHost {
   private var cues: [SubtitleCue] = []
   private var cue = ""
   private var pip: PictureInPicture?
+  private var pausedCard: PausedCard?
+  /// Keeps the app running from a press on the lock screen until the stream plays.
+  private var wakeTask = UIBackgroundTaskIdentifier.invalid
   /// What the lock screen shows; the engine forgets it with every stop.
   private var nowPlaying: [String: Any] = [:]
 
@@ -183,6 +194,12 @@ final class PlayerHost {
     container.insertSubview(clip, belowSubview: webview)
     engine.bind(view: surface)
     pip = PictureInPicture(engine: engine) { [weak self] in self?.pipChanged() }
+    pausedCard = PausedCard(
+      play: { [weak self] in self?.playFromLockScreen() },
+      pause: { [weak self] in self?.pause() })
+    engine.nowPlayingCommandInterceptor = { [weak self] command in
+      self?.intercept(command) ?? false
+    }
     observe()
   }
 
@@ -209,15 +226,14 @@ final class PlayerHost {
     case "info":
       nowPlaying[MPMediaItemPropertyTitle] = message.title
       nowPlaying[MPMediaItemPropertyArtist] = message.subtitle
-      engine.setNowPlayingInfo(nowPlaying)
+      nowPlayingChanged()
     case "artwork":
       nowPlaying[MPMediaItemPropertyArtwork] = message.image.flatMap(artwork)
-      engine.setNowPlayingInfo(nowPlaying)
+      nowPlayingChanged()
     case "play":
       play()
     case "pause":
-      resuming = false
-      engine.pause()
+      pause()
     case "seek":
       if let position = message.position {
         Task { await engine.seek(to: position) }
@@ -246,6 +262,7 @@ final class PlayerHost {
     // requests can be taken for this one's.
     active = false
     pip?.close()
+    pausedCard?.hide(clear: true)
     engine.stop(resetDisplayCriteria: false, finalTeardown: false)
     engine.setNowPlayingInfo(nowPlaying)
     active = true
@@ -268,32 +285,111 @@ final class PlayerHost {
   }
 
   private func play() {
+    wantsPlay = true
+    guard !resuming else { return }
     // iOS lets go of a video that stays paused in the background, so playing
     // it again opens the stream anew, where it was.
     guard engine.needsForegroundVideoRestore else {
       engine.play()
       return
     }
-    let generation = state.generation
-    if live, let url {
-      // A live playlist has no position to go back to.
-      open(url, generation: generation, live: true, start: 0)
-      return
-    }
-    guard !resuming else { return }
+    guard let url else { return }
     resuming = true
+    let generation = state.generation
     Task {
-      defer { resuming = false }
       do {
-        try await engine.reloadAtCurrentPosition()
-        // Not when it was paused again, or closed, while it opened.
-        guard active, resuming, state.generation == generation else { return }
-        engine.play()
+        if live {
+          // A live playlist has no position to go back to. Not through
+          // `open()`: its stop would give the lock screen to another app.
+          _ = try await engine.load(url: url, options: LoadOptions(isLive: true))
+        } else {
+          try await engine.reloadAtCurrentPosition()
+        }
+        guard active, state.generation == generation else { return }
+        resuming = false
+        pausedCard?.hide(clear: false)
+        if wantsPlay {
+          engine.play()
+        } else {
+          pause()
+        }
       } catch {
-        guard state.generation == generation, !(error is CancellationError) else { return }
-        fail("\(error)")
+        guard state.generation == generation else { return }
+        resuming = false
+        if error is CancellationError {
+          // Another load of the engine took over, which has its own card, or
+          // iOS made it let go of the stream again, which needs this one.
+          if !engine.needsForegroundVideoRestore {
+            pausedCard?.hide(clear: false)
+          }
+          endWakeTask()
+        } else {
+          fail("\(error)")
+        }
       }
     }
+  }
+
+  private func pause() {
+    wantsPlay = false
+    engine.pause()
+    if !resuming {
+      endWakeTask()
+    }
+  }
+
+  // MARK: Lock screen
+
+  /// The engine's own buttons, which work until it lets go of the stream.
+  private func intercept(_ command: NowPlayingRemoteCommand) -> Bool {
+    guard command == .play || command == .togglePlayPause, engine.state == .paused,
+      UIApplication.shared.applicationState == .background
+    else { return false }
+    playFromLockScreen()
+    return true
+  }
+
+  /// iOS wakes the app for this, maybe after hours, and closed the stream proxy
+  /// when it suspended it. So Rust opens that again first, then sends `play`.
+  private func playFromLockScreen() {
+    guard active else { return }
+    guard !resuming else {
+      play()
+      return
+    }
+    NSLog("[player] play from the lock screen, reopening: \(engine.needsForegroundVideoRestore)")
+    if wakeTask == .invalid {
+      wakeTask = UIApplication.shared.beginBackgroundTask(withName: "player.resume") { [weak self] in
+        MainActor.assumeIsolated { self?.endWakeTask() }
+      }
+    }
+    // Now, as iOS lets an app in the background start its audio only in
+    // answer to a press, and opening the stream takes a while.
+    do {
+      try AVAudioSession.sharedInstance().setActive(true)
+    } catch {
+      NSLog("[player] the audio session did not start: \(error)")
+    }
+    send("resume", Resume(generation: state.generation))
+  }
+
+  private func endWakeTask() {
+    guard wakeTask != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(wakeTask)
+    wakeTask = .invalid
+  }
+
+  private func nowPlayingChanged() {
+    engine.setNowPlayingInfo(nowPlaying)
+    if pausedCard?.shown == true {
+      showPausedCard()
+    }
+  }
+
+  private func showPausedCard() {
+    pausedCard?.show(
+      nowPlaying, position: live ? nil : state.position, duration: live ? nil : state.duration,
+      on: engine)
   }
 
   private func stop() {
@@ -301,7 +397,9 @@ final class PlayerHost {
     resuming = false
     clip.isHidden = true
     pip?.close()
+    pausedCard?.hide(clear: true)
     engine.stop()
+    endWakeTask()
     cues = []
     setCue("")
     state = State(generation: state.generation)
@@ -392,7 +490,10 @@ final class PlayerHost {
     switch phase {
     case .idle: state.phase = "idle"
     case .loading: state.phase = "loading"
-    case .playing: state.phase = "playing"
+    case .playing:
+      state.phase = "playing"
+      // From here the sound keeps the app running.
+      endWakeTask()
     case .paused: state.phase = "paused"
     case .seeking, .rebuffering, .stalled: state.phase = "buffering"
     case .ended: state.phase = "ended"
@@ -426,6 +527,9 @@ final class PlayerHost {
       fail(message)
     case .ended where live:
       fail("the live stream ended")
+    case .paused where active && engine.needsForegroundVideoRestore:
+      // Right away: iOS may suspend the app as soon as the engine is done.
+      showPausedCard()
     default:
       break
     }
@@ -455,6 +559,9 @@ final class PlayerHost {
   private func fail(_ message: String) {
     guard active, !failed else { return }
     failed = true
+    resuming = false
+    pausedCard?.hide(clear: true)
+    endWakeTask()
     send("error", Failure(generation: state.generation, message: message))
   }
 
