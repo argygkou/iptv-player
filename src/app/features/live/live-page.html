@@ -20,13 +20,6 @@
     <div class="heading">
       <h1>Live TV</h1>
       <span class="count">{{ visibleStreams().length }} channels</span>
-      @if (category() === recentId) {
-        <app-clear-history
-          list="Recently watched"
-          [items]="library.recentChannels()"
-          (cleared)="searchBox.focus()"
-        />
-      }
     </div>
     <input
       #searchBox

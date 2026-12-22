@@ -6,13 +6,17 @@ import { Component, ElementRef, inject, input } from '@angular/core';
   template: `
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
     <span class="name">{{ label() }}</span>
+    @if (count()) {
+      <span class="count">{{ count() }}</span>
+    }
+    <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
   `,
   host: {
     type: 'button',
     class: 'category-toggle',
     'aria-controls': 'categories',
     '[attr.aria-expanded]': 'expanded()',
-    '[attr.aria-label]': "'Categories: ' + label()",
+    '[attr.aria-label]': "'Categories: ' + label() + (count() ? ', ' + count() + ' in all' : '')",
   },
   styles: `
     :host {
@@ -32,6 +36,19 @@ import { Component, ElementRef, inject, input } from '@angular/core';
       stroke-width: 2;
       stroke-linecap: round;
     }
+    .count {
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    :host[aria-pressed='true'] .count {
+      color: inherit;
+      opacity: 0.7;
+    }
+    .chevron {
+      width: 0.9rem;
+      height: 0.9rem;
+      margin-right: -0.2rem;
+    }
     .name {
       overflow: hidden;
       white-space: nowrap;
@@ -49,6 +66,8 @@ export class CategoryToggle {
 
   readonly label = input.required<string>();
   readonly expanded = input(false);
+  /** How many categories the drawer holds, shown beside the name. */
+  readonly count = input(0);
 
   focus(): void {
     this.host.nativeElement.focus();

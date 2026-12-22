@@ -37,13 +37,12 @@ import { hiddenCategoryIds, withoutHidden } from '../../shared/category-groups';
 import { CategoryDrawer } from '../../shared/category-drawer';
 import { CategoryList } from '../../shared/category-list';
 import { CategoryChips } from '../../shared/category-chips';
-import { ClearHistory } from '../../shared/clear-history';
 import { FavouriteButton } from '../../shared/favourite-button';
 import { Icon } from '../../shared/icon';
 import { Theatre } from '../../shared/theatre';
 import { Clock } from '../../shared/clock';
 import { InView } from '../../shared/in-view';
-import { FAVOURITES, isSavedList, RECENT } from '../../shared/saved-lists';
+import { FAVOURITES, isSavedList } from '../../shared/saved-lists';
 import { filterByName } from '../../shared/search';
 import { NativePlayback, PlayerInfo } from '../../shared/player/native-playback';
 import { liveFormat } from '../../shared/player/live-format';
@@ -72,7 +71,6 @@ interface OnNow {
     CatalogueRefresh,
     CategoryList,
     CategoryChips,
-    ClearHistory,
     FavouriteButton,
     Icon,
     InView,
@@ -108,9 +106,9 @@ export class LivePage {
   readonly until = input<string>();
 
   protected readonly search = signal('');
-  protected readonly extras = [FAVOURITES, RECENT];
+  /** Recently watched channels are on My List, not here. */
+  protected readonly extras = [FAVOURITES];
   protected readonly favouritesId = FAVOURITES.id;
-  protected readonly recentId = RECENT.id;
 
   protected readonly drawer = new CategoryDrawer();
   /**
@@ -131,9 +129,6 @@ export class LivePage {
     const category = this.category();
     if (category === FAVOURITES.id) {
       return pick(streams, this.library.favouritesOf('live'));
-    }
-    if (category === RECENT.id) {
-      return pick(streams, this.library.recentChannels());
     }
     if (category === undefined) {
       // "All" leaves out the categories the user hid.

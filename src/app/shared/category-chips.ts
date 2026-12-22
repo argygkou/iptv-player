@@ -17,14 +17,24 @@ const SHORT_LABELS: Record<string, string> = {
 };
 
 /**
- * Chips for All, the saved lists and the first pinned categories, ending in
- * the button that opens the category drawer, which names the selected
- * category when no chip does.
+ * The button that opens the category drawer, first so that it is never
+ * scrolled out of a narrow column, then chips for All, the saved lists and
+ * the first pinned categories. The button names the selected category when
+ * no chip does.
  */
 @Component({
   selector: 'app-category-chips',
   imports: [CategoryToggle],
   template: `
+    <button
+      appCategoryToggle
+      class="chip picker"
+      [label]="drawerLabel()"
+      [count]="categories().length"
+      [expanded]="expanded()"
+      [attr.aria-pressed]="drawerLabel() !== 'Categories'"
+      (click)="drawerToggle.emit()"
+    ></button>
     <button
       type="button"
       class="chip"
@@ -53,14 +63,6 @@ const SHORT_LABELS: Record<string, string> = {
         {{ pinned.category_name }}
       </button>
     }
-    <button
-      appCategoryToggle
-      class="chip"
-      [label]="drawerLabel()"
-      [expanded]="expanded()"
-      [attr.aria-pressed]="drawerLabel() !== 'Categories'"
-      (click)="drawerToggle.emit()"
-    ></button>
   `,
   host: {
     role: 'group',
