@@ -482,7 +482,7 @@ export class LivePage {
       !this.drawer.open()
     ) {
       event.preventDefault();
-      this.zap(event.key === 'PageDown' ? 1 : -1);
+      void this.zap(event.key === 'PageDown' ? 1 : -1);
     }
   }
 
@@ -490,19 +490,22 @@ export class LivePage {
    * Channel up or down in the list shown: Page Up / Page Down, or a swipe on
    * the player in landscape on a phone. From the last channel it wraps round.
    */
-  protected zap(step: 1 | -1): void {
+  protected async zap(step: 1 | -1): Promise<void> {
     const list = this.visibleStreams();
     if (!list.length) {
       return;
     }
     const index = list.findIndex((s) => this.channelId(s) === this.channel());
-    const next = list[(index + step + list.length) % list.length];
+    // A channel playing from outside the list starts it from either end.
+    const from = index < 0 ? (step === 1 ? -1 : list.length) : index;
+    const next = list[(from + step + list.length) % list.length];
     // Keep the channel in the rendered page of the list, so it can be scrolled to.
     const position = list.indexOf(next);
     if (position >= this.channelLimit()) {
       this.channelLimit.set(position + 1);
     }
-    this.selectChannel(next);
+    // Scroll once the new channel is selected and drawn, not the old one.
+    await this.selectChannel(next);
     afterNextRender(
       () => {
         this.host
@@ -515,7 +518,9 @@ export class LivePage {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
-  private readonly landscape = matchMedia('(orientation: landscape) and (max-height: 599px)');
+  private readonly landscape = matchMedia(
+    '(orientation: landscape) and (max-height: 599px) and (pointer: coarse)',
+  );
   private wasLandscape = false;
   private swipeStart: { x: number; y: number } | null = null;
 
@@ -537,7 +542,7 @@ export class LivePage {
     }
     const [dx, dy] = [touch.clientX - start.x, touch.clientY - start.y];
     if (Math.abs(dy) > SWIPE_DISTANCE && Math.abs(dy) > Math.abs(dx) * 2) {
-      this.zap(dy < 0 ? 1 : -1);
+      void this.zap(dy < 0 ? 1 : -1);
     }
   }
 
@@ -558,9 +563,9 @@ export class LivePage {
    * favourites does not move the list to its own category; a search result
    * opens its own.
    */
-  protected selectChannel(stream: LiveStream): void {
+  protected selectChannel(stream: LiveStream): Promise<boolean> {
     const category = this.search() ? this.categoryId(stream) : this.category();
-    void this.router.navigate([], {
+    return this.router.navigate([], {
       queryParams: { category, channel: String(stream.stream_id), catchup: null, until: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
