@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -86,6 +87,8 @@ export class WebVideoPlayer {
   readonly start = input(0);
   /** Receives the position of a movie or episode while it plays and when it closes. */
   readonly onProgress = input<(progress: Progress) => void>();
+  /** A movie or episode played to its end. */
+  readonly ended = output<void>();
 
   private readonly video = viewChild.required<ElementRef<HTMLVideoElement>>('video');
   /** Bumped to reopen the stream: reopening the same URL is not a change of `src`. */
@@ -205,6 +208,9 @@ export class WebVideoPlayer {
             sample();
           });
         }
+        const onEnded = () => this.ended.emit();
+        element.addEventListener('ended', onEnded);
+        onCleanup(() => element.removeEventListener('ended', onEnded));
         element.src = src;
         void element.play().catch(() => undefined);
         onCleanup(() => {

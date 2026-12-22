@@ -191,6 +191,15 @@ impl Tracker {
         *lock(&self.current) = next;
     }
 
+    /// The `player_open` call whose movie or episode just played to its end;
+    /// `None` for live streams, whose end is an error.
+    fn finished(&self) -> Option<u64> {
+        lock(&self.current)
+            .as_ref()
+            .filter(|entry| !entry.live)
+            .map(|entry| entry.generation)
+    }
+
     /// What to tell the webview when the current file ends by itself. A movie
     /// reaching its end is normal; a live stream ending means it was lost.
     /// `status` gives the panel's failing HTTP status for a relay path.
@@ -216,6 +225,13 @@ impl Tracker {
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Payload of the `player://ended` event: a movie or episode played to its end.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(not(native), allow(dead_code))]
+struct PlaybackEnded {
+    generation: u64,
 }
 
 /// Payload of the `player://error` event.
@@ -392,6 +408,10 @@ impl Native {
         mpv.observe_flag("pause").map_err(AppError::Playback)?;
         mpv.observe_flag("idle-active")
             .map_err(AppError::Playback)?;
+        // Movies are kept open on their last frame, so mpv never ends the file
+        // at its end: it pauses and sets `eof-reached` instead.
+        mpv.observe_flag("eof-reached")
+            .map_err(AppError::Playback)?;
         // These would shut mpv down for good (mpv's default `q`, `Q`, `Ctrl+w` and
         // media keys); the app owns the player's lifetime.
         for key in ["q", "Q", "Ctrl+w", "CLOSE_WIN", "POWER", "STOP"] {
@@ -491,6 +511,11 @@ fn forward_events(
                 let failures = &app.state::<Arc<AppState>>().upstream_failures;
                 if let Some(payload) = tracker.ended(error, |path| failures.status(path)) {
                     let _ = app.emit("player://error", payload);
+                }
+            }
+            Some(mpv::Event::Flag(name, true)) if name == "eof-reached" => {
+                if let Some(generation) = tracker.finished() {
+                    let _ = app.emit("player://ended", PlaybackEnded { generation });
                 }
             }
             Some(mpv::Event::Flag(name, value)) if name == "fullscreen" => {
@@ -934,6 +959,16 @@ mod tests {
         tracker.started();
         let error = tracker.ended(Some("loading failed".into()), no_status);
         assert_eq!(error.map(|e| e.generation), Some(2));
+    }
+
+    #[test]
+    fn movies_that_play_to_the_end_are_finished() {
+        let tracker = tracker_with(&[movie(), channel()]);
+        assert_eq!(tracker.finished(), None);
+        tracker.started();
+        assert_eq!(tracker.finished(), Some(1));
+        tracker.started();
+        assert_eq!(tracker.finished(), None);
     }
 
     #[test]

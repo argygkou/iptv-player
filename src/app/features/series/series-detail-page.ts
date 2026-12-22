@@ -2,6 +2,7 @@ import { Location } from '@angular/common';
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -47,6 +48,9 @@ export function episodeItem(seriesId: string, info: SeriesInfo, episode: Episode
     seriesName: info.info.name,
   };
 }
+
+/** How long the Up next card counts down before the next episode starts. */
+const UP_NEXT_SECONDS = 10;
 
 interface Playing {
   episode: Episode;
@@ -109,9 +113,23 @@ export class SeriesDetailPage {
   });
 
   protected readonly playing = signal<Playing | null>(null);
+  /** The episode after the one playing, across seasons. */
+  protected readonly following = computed(() => {
+    const current = this.playing()?.episode;
+    if (!current) {
+      return undefined;
+    }
+    const all = [...this.seasons().values()].flat();
+    const index = all.findIndex((e) => String(e.id) === String(current.id));
+    return index < 0 ? undefined : all[index + 1];
+  });
+  /** Seconds until the next episode starts, once one ended; `null` when not counting. */
+  protected readonly countdown = signal<number | null>(null);
+  private countdownTimer: ReturnType<typeof setInterval> | undefined;
   protected readonly playError = signal<string | null>(null);
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => clearInterval(this.countdownTimer));
     effect(() => {
       const id = this.episode();
       const seasons = this.seasons();
@@ -125,8 +143,41 @@ export class SeriesDetailPage {
     });
   }
 
+  /** An episode ended: the next one starts after a short countdown. */
+  protected onEnded(): void {
+    if (!this.following()) {
+      return;
+    }
+    this.cancelUpNext();
+    this.countdown.set(UP_NEXT_SECONDS);
+    this.countdownTimer = setInterval(() => {
+      const left = (this.countdown() ?? 1) - 1;
+      if (left > 0) {
+        this.countdown.set(left);
+      } else {
+        this.playFollowing();
+      }
+    }, 1000);
+  }
+
+  protected cancelUpNext(): void {
+    clearInterval(this.countdownTimer);
+    this.countdownTimer = undefined;
+    this.countdown.set(null);
+  }
+
+  protected playFollowing(): void {
+    const next = this.following();
+    this.cancelUpNext();
+    if (next) {
+      this.season.set(String(next.season));
+      void this.play(next);
+    }
+  }
+
   /** Plays the episode from where it was left, or from the start. */
   protected async play(episode: Episode): Promise<void> {
+    this.cancelUpNext();
     if (!this.details.hasValue()) {
       return;
     }

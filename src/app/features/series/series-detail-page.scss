@@ -1,3 +1,78 @@
+// Under the player: the episode's title and a way on to the next one.
+.now-playing {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+}
+
+.next {
+  flex: none;
+  border: 0;
+  color: var(--text-muted);
+
+  span {
+    color: var(--text);
+    font-weight: 600;
+  }
+}
+
+// After an episode ends: counts down to the next one. Under the player,
+// since the native picture covers anything drawn over it on desktop.
+.up-next {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+
+  .ring {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border: 3px solid var(--accent);
+    border-radius: 50%;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .what {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+
+    small {
+      color: var(--text-muted);
+    }
+
+    strong {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
+@media (max-width: 599px) {
+  .up-next {
+    flex-wrap: wrap;
+
+    .what {
+      flex-basis: calc(100% - 4rem);
+    }
+  }
+}
+
 // Seasons as underlined tabs.
 .seasons {
   display: flex;

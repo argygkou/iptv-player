@@ -16,7 +16,8 @@
   // Clear of the notch and the home indicator in fullscreen.
   padding: 0 max(0.75rem, env(safe-area-inset-right)) max(0.25rem, env(safe-area-inset-bottom))
     max(0.75rem, env(safe-area-inset-left));
-  background: linear-gradient(transparent 55%, rgb(0 0 0 / 65%));
+  // Shade at both edges, so the bar and the top line read over a bright picture.
+  background: linear-gradient(rgb(0 0 0 / 35%), transparent 25%, transparent 50%, rgb(0 0 0 / 70%));
   color: #fff;
   opacity: 0;
   pointer-events: none;
@@ -55,15 +56,18 @@ svg {
   fill: currentColor;
 }
 
+// Frosted round buttons, as in the mocks.
 .play {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 72px;
+  height: 72px;
+  border: 1px solid rgb(255 255 255 / 18%);
   border-radius: 50%;
-  background: rgb(0 0 0 / 50%);
+  background: rgb(255 255 255 / 14%);
+  backdrop-filter: blur(14px);
 
   svg {
-    width: 36px;
+    width: 34px;
   }
 
   // The spinner takes the icon's place while the stream loads.
@@ -79,8 +83,11 @@ svg {
 
 .skip {
   position: relative;
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 25%);
+  backdrop-filter: blur(10px);
 
   svg {
     width: 32px;
@@ -129,15 +136,30 @@ svg {
 }
 
 .live {
-  padding: 0.1rem 0.45rem;
-  border-radius: 4px;
-  background: #d61f1f;
-  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 45%);
+  font-size: 0.72rem;
   font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+
+  &::before {
+    content: '';
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--live);
+  }
 }
 
+// A thin red seek bar that thickens under the finger, like mpv's on desktop.
 input[type='range'] {
+  --track: 4px;
+
   flex: 1;
   min-width: 0;
   height: 44px;
@@ -145,7 +167,31 @@ input[type='range'] {
   padding: 0;
   border: 0;
   background: none;
-  accent-color: #ff0000;
+  appearance: none;
+
+  &::-webkit-slider-runnable-track {
+    height: var(--track);
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      var(--live) var(--played, 0%),
+      rgb(255 255 255 / 30%) var(--played, 0%)
+    );
+  }
+
+  &::-webkit-slider-thumb {
+    width: 14px;
+    height: 14px;
+    margin-top: calc((var(--track) - 14px) / 2);
+    border: 0;
+    border-radius: 50%;
+    background: var(--live);
+    appearance: none;
+  }
+
+  &:active {
+    --track: 6px;
+  }
 }
 
 .icon {

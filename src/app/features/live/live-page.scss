@@ -464,3 +464,25 @@ $guide-width: 380px;
     }
   }
 }
+
+// A phone on its side: theatre mode turns on by itself and the picture
+// fills the screen, the title and buttons step aside.
+// A phone held sideways; a short desktop window keeps its layout.
+@media (orientation: landscape) and (max-height: 599px) and (pointer: coarse) {
+  :host(.theatre) {
+    .now-playing {
+      padding: 0;
+    }
+
+    app-video-player {
+      width: min(100%, calc(100vh * 16 / 9));
+      margin: 0 auto;
+      border-radius: 0;
+    }
+
+    .title,
+    .theatre-toggle {
+      display: none;
+    }
+  }
+}

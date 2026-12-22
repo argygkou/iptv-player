@@ -1,4 +1,13 @@
-import { Component, computed, effect, inject, input, resource, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  resource,
+  untracked,
+} from '@angular/core';
 
 import { LibraryStore } from '../../core/library/library-store';
 import { LibraryItem, Progress } from '../../core/library/library.models';
@@ -24,6 +33,7 @@ import { WebVideoPlayer } from './web-video-player';
           [start]="start()"
           [onProgress]="report()"
           [info]="details()"
+          (ended)="ended.emit()"
         />
       } @else {
         <app-web-video-player
@@ -31,6 +41,7 @@ import { WebVideoPlayer } from './web-video-player';
           [live]="live()"
           [start]="start()"
           [onProgress]="report()"
+          (ended)="ended.emit()"
         />
       }
     }
@@ -53,6 +64,8 @@ export class VideoPlayer {
   readonly start = input(0);
   /** What mpv and the lock screen say about the stream; the name of `item` without it. */
   readonly info = input<PlayerInfo>();
+  /** A movie or episode played to its end, for what plays next. */
+  readonly ended = output<void>();
 
   private readonly playback = inject(NativePlayback);
   private readonly library = inject(LibraryStore);

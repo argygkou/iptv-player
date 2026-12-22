@@ -4,10 +4,36 @@
   @let show = details.value().info;
 
   @if (playing(); as current) {
-    <app-video-player [src]="current.url" [item]="current.item" [start]="current.start" />
-    <h2>
-      S{{ current.episode.season }}E{{ current.episode.episode_num }} · {{ current.episode.title }}
-    </h2>
+    <app-video-player
+      [src]="current.url"
+      [item]="current.item"
+      [start]="current.start"
+      (ended)="onEnded()"
+    />
+    <div class="now-playing">
+      <h2>
+        S{{ current.episode.season }}E{{ current.episode.episode_num }} ·
+        {{ current.episode.title }}
+      </h2>
+      @if (following(); as next) {
+        @if (countdown() === null) {
+          <button type="button" class="next" (click)="playFollowing()">
+            Next episode <span>S{{ next.season }}E{{ next.episode_num }}</span> ›
+          </button>
+        }
+      }
+    </div>
+    @if (countdown() !== null && following(); as next) {
+      <div class="up-next" role="status">
+        <span class="ring" aria-hidden="true">{{ countdown() }}</span>
+        <span class="what">
+          <small>Up next in {{ countdown() }} s</small>
+          <strong>S{{ next.season }}E{{ next.episode_num }} · {{ next.title }}</strong>
+        </span>
+        <button type="button" class="primary" (click)="playFollowing()">▶ Play now</button>
+        <button type="button" (click)="cancelUpNext()">Cancel</button>
+      </div>
+    }
   } @else {
     <div class="hero" [style.--backdrop]="backdrop()">
       @if (show.cover) {
