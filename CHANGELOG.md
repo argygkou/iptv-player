@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/argygkou/iptv-player/compare/v0.5.0...v0.6.0) (2026-12-22)
+
+
+### Features
+
+* add lock screen controls and Picture in Picture on iPhone ([#31](https://github.com/argygkou/iptv-player/issues/31)) ([949c1aa](https://github.com/argygkou/iptv-player/commit/949c1aa1dec80d8f9d4e6ed4acec080e9d660462))
+* play from the lock screen after a long pause on iPhone ([#32](https://github.com/argygkou/iptv-player/issues/32)) ([0bfb588](https://github.com/argygkou/iptv-player/commit/0bfb588c9202b120c952733ba57a00b142b45efa))
+
+
+### Bug Fixes
+
+* build and install the iPhone app in release mode ([#29](https://github.com/argygkou/iptv-player/issues/29)) ([413208e](https://github.com/argygkou/iptv-player/commit/413208ef7a6f5dd0bfb8168326e6f999ce58c410))
+
 ## [0.5.0](https://github.com/argygkou/iptv-player/compare/v0.4.0...v0.5.0) (2026-12-21)
 
 
