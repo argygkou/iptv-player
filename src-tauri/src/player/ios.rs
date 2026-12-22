@@ -121,6 +121,12 @@ struct Failure {
     message: String,
 }
 
+/// Play was pressed on the lock screen.
+#[derive(Deserialize)]
+struct Resume {
+    generation: u64,
+}
+
 /// Swift's events, on the main thread. Never panics: it is called from Swift.
 extern "C" fn on_event(json: *const c_char) {
     let Some(app) = APP.get() else { return };
@@ -173,10 +179,17 @@ extern "C" fn on_event(json: *const c_char) {
         // Play was pressed on the lock screen. iOS closed the relay's socket if
         // it had suspended the app, and the player needs it to go on.
         "resume" => {
+            let Ok(Resume { generation }) = serde_json::from_value(payload) else {
+                return;
+            };
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
                 app.state::<Relay>().ensure_listening().await;
-                command(serde_json::json!({ "type": "play" }));
+                // Not when the stream was closed or replaced meanwhile.
+                let current = lock(&SESSION).current.as_ref().map(|c| c.generation);
+                if current == Some(generation) {
+                    command(serde_json::json!({ "type": "play" }));
+                }
             });
         }
         other => {

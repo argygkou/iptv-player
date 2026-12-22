@@ -317,6 +317,11 @@ final class PlayerHost {
         guard state.generation == generation else { return }
         resuming = false
         if error is CancellationError {
+          // Another load of the engine took over, which has its own card, or
+          // iOS made it let go of the stream again, which needs this one.
+          if !engine.needsForegroundVideoRestore {
+            pausedCard?.hide(clear: false)
+          }
           endWakeTask()
         } else {
           fail("\(error)")
