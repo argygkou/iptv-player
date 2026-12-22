@@ -139,6 +139,9 @@ final class PlayerHost {
   /// Whether a stream is open; nothing is shown or reported otherwise.
   private var active = false
   private var live = false
+  private var url: URL?
+  /// Whether a stream that iOS let go of is being opened again, to play.
+  private var resuming = false
   /// One failure per stream: the engine reports some twice.
   private var failed = false
   private var state = State()
@@ -213,6 +216,7 @@ final class PlayerHost {
     case "play":
       play()
     case "pause":
+      resuming = false
       engine.pause()
     case "seek":
       if let position = message.position {
@@ -246,6 +250,8 @@ final class PlayerHost {
     engine.setNowPlayingInfo(nowPlaying)
     active = true
     failed = false
+    resuming = false
+    self.url = url
     self.live = live
     state = State(generation: generation, phase: "loading")
     cues = []
@@ -269,10 +275,19 @@ final class PlayerHost {
       return
     }
     let generation = state.generation
+    if live, let url {
+      // A live playlist has no position to go back to.
+      open(url, generation: generation, live: true, start: 0)
+      return
+    }
+    guard !resuming else { return }
+    resuming = true
     Task {
+      defer { resuming = false }
       do {
         try await engine.reloadAtCurrentPosition()
-        guard active, state.generation == generation else { return }
+        // Not when it was paused again, or closed, while it opened.
+        guard active, resuming, state.generation == generation else { return }
         engine.play()
       } catch {
         guard state.generation == generation, !(error is CancellationError) else { return }
@@ -283,6 +298,7 @@ final class PlayerHost {
 
   private func stop() {
     active = false
+    resuming = false
     clip.isHidden = true
     pip?.close()
     engine.stop()

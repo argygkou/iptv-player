@@ -7,6 +7,7 @@
 import AVKit
 import AetherEngine
 import Combine
+import UIKit
 
 // AVKit calls its delegate on the main thread without saying so in the types.
 @MainActor
@@ -107,6 +108,11 @@ final class PictureInPicture: NSObject, @preconcurrency AVPictureInPictureContro
 
   func pictureInPictureControllerDidStopPictureInPicture(_: AVPictureInPictureController) {
     set(active: false)
+    // The engine kept a paused video because of the window. Pausing it again
+    // makes it let go of the video before iOS suspends the app.
+    if UIApplication.shared.applicationState == .background, engine.state == .paused {
+      engine.pause()
+    }
   }
 
   func pictureInPictureController(

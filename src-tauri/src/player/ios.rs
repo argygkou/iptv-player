@@ -229,6 +229,11 @@ pub fn set_info(app: &AppHandle, title: &str, details: &str, artwork: Option<Str
     tauri::async_runtime::spawn(async move {
         let Some(image) = fetch_artwork(&http, &url).await else {
             log::info!("no picture for the lock screen");
+            // Tried again with the next update of the guide or the next stream.
+            let mut current = lock(&ARTWORK);
+            if current.as_deref() == Some(url.as_str()) {
+                *current = None;
+            }
             return;
         };
         let current = lock(&ARTWORK);
