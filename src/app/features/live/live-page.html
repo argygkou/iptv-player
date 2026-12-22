@@ -29,16 +29,14 @@
       [value]="search()"
       (input)="search.set($any($event.target).value)"
     />
-    <app-category-chips
+    <button
+      appCategoryToggle
       #toggle
-      kind="live"
-      [extras]="extras"
-      [categories]="categories.value()"
-      [selected]="category()"
+      class="picker"
+      [label]="pickerLabel()"
       [expanded]="drawer.open()"
-      (selectedChange)="selectCategory($event)"
-      (drawerToggle)="drawer.toggle(categoryList, toggle)"
-    />
+      (click)="drawer.toggle(categoryList, toggle)"
+    ></button>
   </div>
   <ul class="scroll">
     @if (streams.isLoading()) {

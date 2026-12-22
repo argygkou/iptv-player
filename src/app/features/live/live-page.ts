@@ -34,9 +34,9 @@ import { XtreamApi } from '../../core/xtream/xtream-api';
 import { LiveStream, Programme } from '../../core/xtream/xtream.models';
 import { CatalogueRefresh } from '../../shared/catalogue-refresh';
 import { hiddenCategoryIds, withoutHidden } from '../../shared/category-groups';
-import { CategoryDrawer } from '../../shared/category-drawer';
+import { CategoryDrawer, categoryPath } from '../../shared/category-drawer';
 import { CategoryList } from '../../shared/category-list';
-import { CategoryChips } from '../../shared/category-chips';
+import { CategoryToggle } from '../../shared/category-toggle';
 import { FavouriteButton } from '../../shared/favourite-button';
 import { Icon } from '../../shared/icon';
 import { Theatre } from '../../shared/theatre';
@@ -70,7 +70,7 @@ interface OnNow {
   imports: [
     CatalogueRefresh,
     CategoryList,
-    CategoryChips,
+    CategoryToggle,
     FavouriteButton,
     Icon,
     InView,
@@ -111,6 +111,10 @@ export class LivePage {
   protected readonly favouritesId = FAVOURITES.id;
 
   protected readonly drawer = new CategoryDrawer();
+  /** What the category dropdown says: "All channels", "Favourites" or "Greece › News". */
+  protected readonly pickerLabel = computed(() =>
+    categoryPath(this.category(), this.extras, this.categories.value() ?? [], 'All channels'),
+  );
   /**
    * On phones, what the space under the player shows. Back to the channels
    * whenever nothing plays, since the switch is only shown with a channel.

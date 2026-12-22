@@ -1,6 +1,7 @@
 import { afterNextRender, inject, Injector, signal } from '@angular/core';
 
 import { Category } from '../core/xtream/xtream.models';
+import { categoryGroupKey, groupCategories } from './category-groups';
 import { ExtraCategory } from './category-list';
 
 /** What the category picker button says for the selected category. */
@@ -17,6 +18,33 @@ export function categoryLabel(
     categories.find((c) => c.category_id === selected)?.category_name ??
     'All'
   );
+}
+
+/**
+ * The selected category with its country in front, "Greece › News", as the
+ * category list groups it; `all` names no selection.
+ */
+export function categoryPath(
+  selected: string | null | undefined,
+  extras: readonly ExtraCategory[],
+  categories: readonly Category[],
+  all: string,
+): string {
+  if (selected == null) {
+    return all;
+  }
+  const extra = extras.find((e) => e.id === selected);
+  if (extra) {
+    return extra.label.replace(/^★\s*/, '');
+  }
+  const category = categories.find((c) => c.category_id === selected);
+  if (!category) {
+    return all;
+  }
+  const key = categoryGroupKey(category);
+  const group = key === null ? undefined : groupCategories(categories).find((g) => g.key === key);
+  const entry = group?.categories.find((e) => e.category.category_id === selected);
+  return group && entry ? `${group.name} › ${entry.label}` : category.category_name;
 }
 
 /**

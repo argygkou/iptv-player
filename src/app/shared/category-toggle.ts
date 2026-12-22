@@ -50,6 +50,8 @@ import { Component, ElementRef, inject, input } from '@angular/core';
       margin-right: -0.2rem;
     }
     .name {
+      flex: 1;
+      text-align: left;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
