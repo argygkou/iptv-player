@@ -25,7 +25,7 @@ const LANDED = 2;
 /**
  * Touch controls for the iOS player, drawn by the page over the native
  * picture behind it: play and pause, a seek bar for movies and episodes, audio
- * and subtitle tracks, fullscreen, and the subtitle line itself. A tap on the
+ * and subtitle tracks, Picture in Picture, fullscreen, and the subtitle line. A tap on the
  * picture shows or hides them; they hide by themselves while a stream plays.
  */
 @Component({
@@ -156,6 +156,10 @@ export class TouchControls {
     }
     this.menu.set(false);
     afterNextRender(() => this.menuButton()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected togglePip(): void {
+    void this.playback.control({ action: 'pip' });
   }
 
   protected toggleFullscreen(): void {

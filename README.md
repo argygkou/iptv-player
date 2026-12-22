@@ -202,6 +202,12 @@ a phone at once.
 [AetherEngine](https://github.com/superuser404notfound/AetherEngine) (LGPL-3.0) plays the video, in a view behind the
 page (`src-tauri/ios/Player`).
 
+Sound keeps playing when the phone locks, with the title, picture and controls on the lock screen and in Control Center.
+Leaving the app while a stream plays moves it to a Picture in Picture window, which the player's button opens too. The
+window closes when you leave the player's page or the stream has to reconnect, and most subtitles do not show in it.
+After about 15 seconds paused in the background iOS makes the app let go of the video: go back to the app to play it
+again, as the lock screen's button no longer can.
+
 ## Known limitations
 
 - The player controls are [ModernZ](https://github.com/Samillion/ModernZ) (LGPL-2.1), bundled in `mpv/` next to the

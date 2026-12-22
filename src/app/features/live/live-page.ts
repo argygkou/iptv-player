@@ -258,6 +258,7 @@ export class LivePage {
       return {
         title: `${stream.name}: ${recording.title}`,
         details: `${stream.name}\n${line('Catch-up', recording)}`,
+        artwork: stream.stream_icon,
       };
     }
     const { current, next } = nowAndNext(this.programmes(), this.clock.now());
@@ -266,6 +267,7 @@ export class LivePage {
       details: [stream.name, current && line('Now', current), next && line('Next', next)]
         .filter(Boolean)
         .join('\n'),
+      artwork: stream.stream_icon,
     };
   });
 

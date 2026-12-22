@@ -17,6 +17,8 @@ const movie: PlayerState = {
   audioId: 1,
   subtitles: [{ id: 3, label: 'English · SUBRIP' }],
   subtitleId: null,
+  canPip: true,
+  pip: false,
 };
 
 describe('TouchControls', () => {
@@ -73,6 +75,21 @@ describe('TouchControls', () => {
     expect(el.querySelector('.time')!.textContent).toBe('10:00');
     bar.dispatchEvent(new Event('change'));
     expect(control).toHaveBeenCalledWith({ action: 'seek', position: 600 });
+  });
+
+  it('opens Picture in Picture and says where the picture went', async () => {
+    const { fixture, el, button } = await setup();
+    button('Picture in Picture')!.click();
+    expect(control).toHaveBeenCalledWith({ action: 'pip' });
+
+    playback.state.set({ ...movie, pip: true });
+    await fixture.whenStable();
+    expect(button('Picture in Picture')!.getAttribute('aria-pressed')).toBe('true');
+    expect(el.textContent).toContain('Playing in Picture in Picture');
+
+    playback.state.set({ ...movie, canPip: false });
+    await fixture.whenStable();
+    expect(button('Picture in Picture')).toBeNull();
   });
 
   it('adds up quick taps on the skip buttons', async () => {

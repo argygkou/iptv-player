@@ -364,6 +364,7 @@ function fakeIosPlayer(): Record<string, (args: Args) => unknown> {
   let generation = 0;
   let live = false;
   let [audioId, subtitleId] = [1, null as number | null];
+  let pip = false;
   const place = ({ rect, visible }: Args) => {
     if (!video) {
       return;
@@ -400,6 +401,8 @@ function fakeIosPlayer(): Record<string, (args: Args) => unknown> {
       audioId,
       subtitles: [{ id: 3, label: 'English · SUBRIP' }],
       subtitleId,
+      canPip: true,
+      pip,
     });
     const line = Math.floor(video.currentTime / 4) % 2 === 0 ? 'A made-up subtitle line.' : '';
     emit('player://subtitle', { generation, text: subtitleId ? line : '' });
@@ -456,6 +459,9 @@ function fakeIosPlayer(): Record<string, (args: Args) => unknown> {
           return;
         case 'subtitle':
           subtitleId = control.id;
+          return;
+        case 'pip':
+          pip = !pip;
           return;
       }
     },

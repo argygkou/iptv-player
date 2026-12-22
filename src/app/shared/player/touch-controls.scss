@@ -196,6 +196,16 @@ input[type='range'] {
   }
 }
 
+.elsewhere {
+  position: absolute;
+  inset: 0.75rem 1rem auto;
+  margin: 0;
+  color: #fff;
+  font-size: 0.85rem;
+  text-align: center;
+  pointer-events: none;
+}
+
 @media (hover: hover) {
   button:hover {
     color: var(--accent);

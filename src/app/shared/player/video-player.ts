@@ -23,7 +23,7 @@ import { WebVideoPlayer } from './web-video-player';
           [live]="live()"
           [start]="start()"
           [onProgress]="report()"
-          [info]="info()"
+          [info]="details()"
         />
       } @else {
         <app-web-video-player
@@ -51,12 +51,19 @@ export class VideoPlayer {
   readonly item = input<LibraryItem>();
   /** Seconds to start from. */
   readonly start = input(0);
-  /** What mpv's controller and info banner say about the stream. */
+  /** What mpv and the lock screen say about the stream; the name of `item` without it. */
   readonly info = input<PlayerInfo>();
 
   private readonly playback = inject(NativePlayback);
   private readonly library = inject(LibraryStore);
   protected readonly native = resource({ loader: () => this.playback.available });
+
+  protected readonly details = computed<PlayerInfo | undefined>(() => {
+    const [info, item] = [this.info(), this.item()];
+    return (
+      info ?? (item && { title: item.name, details: item.seriesName ?? '', artwork: item.image })
+    );
+  });
 
   /**
    * Bound to one item, so a late report never lands on the next one. A file
