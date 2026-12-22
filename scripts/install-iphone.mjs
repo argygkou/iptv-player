@@ -6,8 +6,8 @@
 //   npm run ios:install                  the only paired iPhone
 //   npm run ios:install -- "My iPhone"   one of several, by name
 //
-// Needs Xcode, an Apple Development certificate (Xcode > Settings > Accounts),
-// and an iPhone with Developer Mode on. Set APPLE_DEVELOPMENT_TEAM to choose
+// Needs Xcode, an Apple Development certificate (Xcode > Settings > Accounts >
+// Manage Certificates), and an iPhone with Developer Mode on. Set APPLE_DEVELOPMENT_TEAM to choose
 // between several teams.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -40,7 +40,10 @@ function findTeam() {
       .filter(Boolean),
   );
   if (teams.size === 0) {
-    throw new Error('No Apple Development certificate. Sign in under Xcode > Settings > Accounts.');
+    throw new Error(
+      'No Apple Development certificate. Create one in Xcode > Settings > Accounts: ' +
+        'your team > Manage Certificates > + > Apple Development.',
+    );
   }
   if (teams.size > 1) {
     throw new Error(

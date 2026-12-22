@@ -180,9 +180,14 @@ Delete `src-tauri/lib` after upgrading mpv with Homebrew to bundle the new versi
 
 ## iPhone
 
-The iPhone app is not published; it is built on a Mac and installed on your own phone. It needs Xcode 27 with your
-Apple ID signed in (**Xcode > Settings > Accounts**), Rust with `rustup target add aarch64-apple-ios`, and an iPhone on
-iOS 17.4 or later, paired with the Mac and with Developer Mode on. Then:
+The iPhone app is not published; it is built on a Mac and installed on your own phone. It needs:
+
+- Xcode 27 with your Apple ID signed in under **Xcode > Settings > Accounts**, and an Apple Development certificate
+  (there, your team **> Manage Certificates > + > Apple Development**)
+- Rust with `rustup target add aarch64-apple-ios`
+- an iPhone on iOS 17.4 or later, paired with the Mac and with Developer Mode on
+
+Then:
 
 ```sh
 npm run ios:install
@@ -191,7 +196,8 @@ npm run ios:install
 This generates the Xcode project, builds, signs and installs the app. The first time, trust the developer on the phone
 under **Settings > General > VPN & Device Management**. With a free Apple ID the app stops opening after 7 days; the
 command prints when, and running it again after that renews it without losing the app's data. Running it earlier installs
-a new build but keeps the date, because Xcode reuses its signing profile.
+a new build but keeps the date, because Xcode reuses its signing profile. A free Apple ID also allows only 3 such apps on
+a phone at once.
 
 [AetherEngine](https://github.com/superuser404notfound/AetherEngine) (LGPL-3.0) plays the video, in a view behind the
 page (`src-tauri/ios/Player`).
