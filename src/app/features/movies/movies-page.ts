@@ -7,9 +7,9 @@ import { CatalogueStore, inCategory } from '../../core/xtream/catalogue-store';
 import { CatalogueRefresh } from '../../shared/catalogue-refresh';
 import { ClearHistory } from '../../shared/clear-history';
 import { hiddenCategoryIds, withoutHidden } from '../../shared/category-groups';
-import { CategoryDrawer } from '../../shared/category-drawer';
+import { CategoryDrawer, categoryPath } from '../../shared/category-drawer';
 import { CategoryList } from '../../shared/category-list';
-import { CategoryChips } from '../../shared/category-chips';
+import { CategoryToggle } from '../../shared/category-toggle';
 import { PosterGrid, PosterItem } from '../../shared/poster-grid';
 import { ResumeBanner } from '../../shared/resume-banner';
 import { CONTINUE, FAVOURITES, isSavedList } from '../../shared/saved-lists';
@@ -17,7 +17,7 @@ import { filterByName } from '../../shared/search';
 
 @Component({
   selector: 'app-movies-page',
-  imports: [CatalogueRefresh, CategoryChips, CategoryList, ClearHistory, PosterGrid, ResumeBanner],
+  imports: [CatalogueRefresh, CategoryToggle, CategoryList, ClearHistory, PosterGrid, ResumeBanner],
   template: `
     <app-category-list
       #categoryList
@@ -50,16 +50,14 @@ import { filterByName } from '../../shared/search';
           }
         </div>
         <div class="filters">
-          <app-category-chips
+          <button
+            appCategoryToggle
             #toggle
-            kind="movie"
-            [extras]="extras"
-            [categories]="categories.value()"
-            [selected]="category()"
+            class="picker"
+            [label]="pickerLabel()"
             [expanded]="drawer.open()"
-            (selectedChange)="selectCategory($event)"
-            (drawerToggle)="drawer.toggle(categoryList, toggle)"
-          />
+            (click)="drawer.toggle(categoryList, toggle)"
+          ></button>
           <input
             #searchBox
             type="search"
@@ -104,6 +102,9 @@ export class MoviesPage {
   protected readonly extras = [FAVOURITES, CONTINUE];
 
   protected readonly drawer = new CategoryDrawer();
+  protected readonly pickerLabel = computed(() =>
+    categoryPath(this.category(), this.extras, this.categories.value() ?? [], 'All movies'),
+  );
   protected readonly categories = this.catalogue.movieCategories.load();
   protected readonly movies = this.catalogue.movies.load();
   protected readonly lists = [this.categories, this.movies];

@@ -1,13 +1,12 @@
-// The movie and series pages: chips and search share a row on wide windows,
+// The movie and series pages: the category dropdown and search share a row,
 // and the resume banner sits above the posters.
 .filters {
   display: flex;
   align-items: center;
   gap: 1rem;
 
-  app-category-chips {
-    flex: 1;
-    min-width: 0;
+  .picker {
+    width: 340px;
   }
 
   input {
@@ -23,10 +22,11 @@ app-resume-banner {
 
 @media (max-width: 799px) {
   .filters {
-    flex-direction: column-reverse;
+    flex-direction: column;
     align-items: stretch;
     gap: 0.75rem;
 
+    .picker,
     input {
       width: 100%;
     }

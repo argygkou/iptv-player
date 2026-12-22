@@ -162,3 +162,14 @@ svg.icon {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+// One dropdown for every category, however many the panel has.
+button.picker {
+  width: 100%;
+  max-width: none;
+  padding: 0.6rem 0.8rem;
+  border-color: var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 600;
+}

@@ -8,6 +8,9 @@ import { CatalogueStore, inCategory } from '../../core/xtream/catalogue-store';
 import { TvGuide } from '../../core/xtream/tv-guide';
 import { Category, LiveStream, Programme } from '../../core/xtream/xtream.models';
 import { groupCategories, isCategoryHidden } from '../../shared/category-groups';
+import { CategoryDrawer, categoryPath } from '../../shared/category-drawer';
+import { CategoryList } from '../../shared/category-list';
+import { CategoryToggle } from '../../shared/category-toggle';
 import { Clock } from '../../shared/clock';
 
 const MINUTE = 60_000;
@@ -48,7 +51,7 @@ export function programmeAction(
 
 @Component({
   selector: 'app-guide-page',
-  imports: [DatePipe],
+  imports: [CategoryList, CategoryToggle, DatePipe],
   templateUrl: './guide-page.html',
   styleUrl: './guide-page.scss',
 })
@@ -88,6 +91,10 @@ export class GuidePage {
     const first = pinned.at(0) ?? groups.at(0)?.categories.at(0)?.category;
     return this.category() ?? first?.category_id;
   });
+  protected readonly drawer = new CategoryDrawer();
+  protected readonly pickerLabel = computed(() =>
+    categoryPath(this.activeCategory(), [], this.categories.value() ?? [], 'Choose a category'),
+  );
   protected readonly channels = computed(() =>
     this.activeCategory() === undefined
       ? []
@@ -171,7 +178,8 @@ export class GuidePage {
     }
   }
 
-  protected selectCategory(categoryId: string): void {
+  /** "All" in the category list means the first category: every channel is too many rows. */
+  protected selectCategory(categoryId: string | null): void {
     void this.router.navigate([], { queryParams: { category: categoryId } });
   }
 

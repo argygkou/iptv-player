@@ -1,34 +1,30 @@
-<div class="toolbar">
-  <label>
-    Category
-    <select [value]="activeCategory() ?? ''" (change)="selectCategory($any($event.target).value)">
-      @let menu = categoryMenu();
-      @if (menu.pinned.length) {
-        <optgroup label="Pinned">
-          @for (category of menu.pinned; track category.category_id) {
-            <option [value]="category.category_id">{{ category.category_name }}</option>
-          }
-        </optgroup>
-      }
-      @for (group of menu.groups; track group.key) {
-        @if (menu.groups.length === 1 && !menu.pinned.length) {
-          @for (entry of group.categories; track entry.category.category_id) {
-            <option [value]="entry.category.category_id">{{ entry.category.category_name }}</option>
-          }
-        } @else {
-          <optgroup [label]="group.name">
-            @for (entry of group.categories; track entry.category.category_id) {
-              <option [value]="entry.category.category_id">{{ entry.label }}</option>
-            }
-          </optgroup>
-        }
-      }
-    </select>
-  </label>
+<app-category-list
+  #categoryList
+  id="categories"
+  kind="live"
+  [class.open]="drawer.open()"
+  [categories]="categories.value()"
+  [selected]="activeCategory() ?? null"
+  (selectedChange)="selectCategory($event); drawer.hide(toggle)"
+  (keydown.escape)="drawer.hide(toggle)"
+/>
+@if (drawer.open()) {
+  <div class="scrim" (click)="drawer.hide(toggle)"></div>
+}
+
+<div class="toolbar" [inert]="drawer.open()">
+  <button
+    appCategoryToggle
+    #toggle
+    class="picker"
+    [label]="pickerLabel()"
+    [expanded]="drawer.open()"
+    (click)="drawer.toggle(categoryList, toggle)"
+  ></button>
   <div class="nav">
-    <button type="button" (click)="move(-step)" [disabled]="!canGoEarlier()">◀ Earlier</button>
+    <button type="button" (click)="move(-step)" [disabled]="!canGoEarlier()">‹ Earlier</button>
     <button type="button" (click)="shift.set(0)" [disabled]="shift() === 0">Now</button>
-    <button type="button" (click)="move(step)" [disabled]="!canGoLater()">Later ▶</button>
+    <button type="button" (click)="move(step)" [disabled]="!canGoLater()">Later ›</button>
     <span class="day">{{ windowStart() | date: 'EEE d MMM' }}</span>
   </div>
   @if (loadingChannels() || guide.isLoading()) {
@@ -42,12 +38,17 @@
   } @else if (tvGuide.error(); as error) {
     <span class="muted" [title]="error">Full guide unavailable, showing now and next</span>
   }
-  <button type="button" (click)="refresh()" [disabled]="refreshing()">
+  <button
+    type="button"
+    [title]="tvGuide.updatedAt() ? 'Guide from ' + (tvGuide.updatedAt() | date: 'EEE HH:mm') : ''"
+    (click)="refresh()"
+    [disabled]="refreshing()"
+  >
     {{ refreshing() ? 'Updating…' : 'Update guide' }}
   </button>
 </div>
 
-<div class="grid">
+<div class="grid" [inert]="drawer.open()">
   <div class="timeline" [style.width.px]="timelineWidth">
     <div class="corner"></div>
     <div class="ticks">
