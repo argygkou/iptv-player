@@ -308,8 +308,6 @@ final class PlayerHost {
         guard active, state.generation == generation else { return }
         resuming = false
         pausedCard?.hide(clear: false)
-        // The engine's new card starts without the title and the picture.
-        engine.setNowPlayingInfo(nowPlaying)
         if wantsPlay {
           engine.play()
         } else {
