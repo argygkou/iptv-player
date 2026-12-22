@@ -99,8 +99,9 @@ export class SeriesDetailPage {
     const left = this.library
       .continueWatching()
       .find((w) => w.kind === 'episode' && w.seriesId === this.id());
-    const episode = (left && all.find((e) => String(e.id) === left.id)) ?? all[0];
-    return episode && { episode, season: String(episode.season), resume: !!left };
+    const resumed = left && all.find((e) => String(e.id) === left.id);
+    const episode = resumed ?? all[0];
+    return episode && { episode, season: String(episode.season), resume: !!resumed };
   });
   protected readonly backdrop = computed(() => {
     const url = this.details.hasValue() ? this.details.value().info.backdrop_path?.[0] : undefined;

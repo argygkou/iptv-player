@@ -32,7 +32,7 @@
   }
   <span class="spacer"></span>
   @if (tvGuide.updatedAt(); as updatedAt) {
-    <span class="muted" [title]="tvGuide.error() ?? ''"
+    <span class="muted updated" [title]="tvGuide.error() ?? ''"
       >Guide from {{ updatedAt | date: 'EEE HH:mm' }}</span
     >
   } @else if (tvGuide.error(); as error) {

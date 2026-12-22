@@ -158,12 +158,19 @@ export class LivePage {
    * What is on now on the listed channels, from the full guide only: short
    * EPG would cost a request per channel. Fetched again every half hour.
    */
-  private readonly rowGuide = resource({
-    params: () => ({
+  private readonly rowGuideParams = computed(
+    () => ({
       streams: this.shownStreams(),
       slot: Math.floor(this.clock.now().getTime() / ROW_GUIDE_EVERY),
       version: this.tvGuide.version(),
     }),
+    // The clock ticks every 30 seconds; only a new slot loads the guide again.
+    {
+      equal: (a, b) => a.streams === b.streams && a.slot === b.slot && a.version === b.version,
+    },
+  );
+  private readonly rowGuide = resource({
+    params: () => this.rowGuideParams(),
     loader: ({ params: { streams }, abortSignal }) => {
       const now = new Date();
       return this.tvGuide.programmes(
@@ -175,13 +182,18 @@ export class LivePage {
       );
     },
   });
+  /** The last guide loaded, kept while the next loads so the rows do not flicker. */
+  private readonly rowProgrammes = linkedSignal<
+    Map<string, Programme[]> | undefined,
+    Map<string, Programme[]>
+  >({
+    source: () => (this.rowGuide.hasValue() ? this.rowGuide.value() : undefined),
+    computation: (loaded, previous) => loaded ?? previous?.value ?? new Map(),
+  });
   protected readonly onNow = computed(() => {
     const now = this.clock.now();
     const result = new Map<string, OnNow>();
-    if (!this.rowGuide.hasValue()) {
-      return result;
-    }
-    for (const [id, list] of this.rowGuide.value()) {
+    for (const [id, list] of this.rowProgrammes()) {
       const current = list.find((p) => isAiring(p, now));
       if (current) {
         result.set(id, {
