@@ -571,11 +571,18 @@ impl Control {
 
 #[cfg(target_os = "ios")]
 #[tauri::command]
-pub fn player_control(control: Control) -> AppResult<()> {
+pub async fn player_control(
+    relay: State<'_, crate::proxy::Relay>,
+    control: Control,
+) -> AppResult<()> {
     if let Control::Seek { position } = control
         && !(position.is_finite() && position >= 0.0)
     {
         return Err(AppError::InvalidInput(format!("seek to {position}")));
+    }
+    if let Control::Play = control {
+        // Playing may reopen a stream that iOS let go of in the background.
+        relay.ensure_listening().await;
     }
     ios::command(control.message());
     Ok(())
@@ -703,6 +710,7 @@ pub async fn player_open(
     app: AppHandle,
     window: WebviewWindow,
     state: State<'_, Arc<AppState>>,
+    relay: State<'_, crate::proxy::Relay>,
     _player: State<'_, Player>,
     media: Media,
     bounds: Bounds,
@@ -714,6 +722,7 @@ pub async fn player_open(
         start,
     } = media;
     check_url(&state, &url)?;
+    relay.ensure_listening().await;
     let path = url::Url::parse(&url)
         .map(|url| url.path().to_owned())
         .unwrap_or_default();

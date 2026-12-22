@@ -45,8 +45,21 @@ pub fn run() {
                 log::warn!("{} not found; using webview playback", library.display());
             }
             app.manage(Player::new(Some(library).filter(|path| path.is_file())));
-            tauri::async_runtime::spawn(proxy::serve(listener, state));
+            app.manage(proxy::Relay::start(listener, state));
             Ok(())
+        })
+        .on_window_event(|_window, _event| {
+            // Back from the background, before the player asks for its stream again.
+            #[cfg(target_os = "ios")]
+            if let tauri::WindowEvent::Resumed = _event {
+                let app = _window.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    // Also sent at launch, maybe before the relay started.
+                    if let Some(relay) = app.try_state::<proxy::Relay>() {
+                        relay.ensure_listening().await;
+                    }
+                });
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::login,

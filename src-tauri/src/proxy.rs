@@ -7,7 +7,9 @@
 //! session, forwards `Range` for seeking, and adds CORS headers.
 
 use std::collections::HashMap;
+use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
@@ -23,7 +25,57 @@ use crate::hls;
 use crate::state::AppState;
 use crate::xtream::{StreamKind, is_timeshift_start};
 
-pub async fn serve(listener: std::net::TcpListener, state: Arc<AppState>) {
+/// The running relay. iOS closes the listening socket of an app it suspends
+/// without the server noticing, so every stream would be refused from then on;
+/// [`Relay::ensure_listening`] opens it again.
+pub struct Relay {
+    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    state: Arc<AppState>,
+    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    server: tokio::sync::Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
+}
+
+impl Relay {
+    pub fn start(listener: std::net::TcpListener, state: Arc<AppState>) -> Self {
+        let server = tauri::async_runtime::spawn(serve(listener, state.clone()));
+        Self {
+            state,
+            server: tokio::sync::Mutex::new(Some(server)),
+        }
+    }
+
+    /// Restarts the server when it no longer accepts connections. The port
+    /// stays the same, as the player still holds URLs with it.
+    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    pub async fn ensure_listening(&self) {
+        let mut server = self.server.lock().await;
+        let address = (Ipv4Addr::LOCALHOST, self.state.proxy_port);
+        let connect = tokio::net::TcpStream::connect(address);
+        if let Ok(Ok(_)) = tokio::time::timeout(Duration::from_secs(1), connect).await {
+            return;
+        }
+        if let Some(server) = server.take() {
+            server.abort();
+            // The old socket holds the port until the task is gone.
+            let _ = server.await;
+        }
+        let listener = std::net::TcpListener::bind(address)
+            .and_then(|listener| listener.set_nonblocking(true).map(|()| listener));
+        match listener {
+            Ok(listener) => {
+                log::info!("the stream proxy was closed; listening again");
+                *server = Some(tauri::async_runtime::spawn(serve(
+                    listener,
+                    self.state.clone(),
+                )));
+            }
+            // Tried again when the next stream opens.
+            Err(err) => log::error!("stream proxy cannot listen again: {err}"),
+        }
+    }
+}
+
+async fn serve(listener: std::net::TcpListener, state: Arc<AppState>) {
     let listener = match tokio::net::TcpListener::from_std(listener) {
         Ok(listener) => listener,
         Err(err) => {
@@ -286,6 +338,34 @@ mod tests {
         assert_eq!(parse_file("12.t/s"), None);
         assert_eq!(parse_file("abc.ts"), None);
         assert_eq!(parse_file("12"), None);
+    }
+
+    /// As after iOS suspended the app: the port refuses connections.
+    #[tokio::test]
+    async fn listens_again_on_the_same_port() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let data_dir =
+            std::env::temp_dir().join(format!("iptv-relay-{}", crate::state::random_hex(6)));
+        let port = listener.local_addr().unwrap().port();
+        let relay = Relay::start(listener, Arc::new(AppState::new(port, data_dir)));
+        let status = || async move {
+            reqwest::get(format!("http://127.0.0.1:{port}/live/1.ts?t=wrong"))
+                .await
+                .map(|response| response.status())
+        };
+        assert_eq!(status().await.unwrap(), StatusCode::FORBIDDEN);
+
+        // A relay that works is left alone.
+        relay.ensure_listening().await;
+        assert_eq!(status().await.unwrap(), StatusCode::FORBIDDEN);
+
+        relay.server.lock().await.as_ref().unwrap().abort();
+        while status().await.is_ok() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        relay.ensure_listening().await;
+        assert_eq!(status().await.unwrap(), StatusCode::FORBIDDEN);
     }
 
     /// Relays through a fake panel, checking the token, URL layout and Range passthrough.
