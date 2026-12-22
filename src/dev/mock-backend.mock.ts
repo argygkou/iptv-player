@@ -35,19 +35,49 @@ const liveCategories = [
   category('7', '|DE| Kinder'),
   category('8', 'Greece | Sports'),
 ];
-const liveStreams = liveCategories.flatMap((c, ci) =>
-  Array.from({ length: 12 }, (_, i) => ({
-    num: ci * 12 + i,
-    name: `${c.category_name.split('|').pop()!.trim()} ${i + 1} HD`,
-    stream_id: 100 + ci * 12 + i,
-    stream_icon: art(`CH${ci * 12 + i + 1}`, (ci * 70 + i * 9) % 360, [4, 3]),
-    epg_channel_id: `ch${ci * 12 + i}`,
-    category_id: c.category_id,
-    // The news channels have catch-up, to preview recordings.
-    tv_archive: c.category_id === '1' ? 1 : 0,
-    tv_archive_duration: c.category_id === '1' ? 3 : 0,
-  })),
+/** Many small categories, like a real panel's 100+, to preview the drawer. */
+const COUNTRIES = ['FR', 'IT', 'ES', 'PT', 'NL', 'PL', 'TR', 'AR', 'US', 'CA', 'SE', 'AL', 'RO'];
+const GENRES = [
+  'News',
+  'Sports',
+  'Movies',
+  'Kids',
+  'Music',
+  'Documentaries',
+  'Entertainment',
+  'Local',
+];
+const moreLiveCategories = COUNTRIES.flatMap((country, ci) =>
+  GENRES.map((genre, gi) => category(String(100 + ci * 10 + gi), `${country} | ${genre}`)),
 );
+const liveStreams = [
+  ...liveCategories.flatMap((c, ci) =>
+    Array.from({ length: 12 }, (_, i) => ({
+      num: ci * 12 + i,
+      name: `${c.category_name.split('|').pop()!.trim()} ${i + 1} HD`,
+      stream_id: 100 + ci * 12 + i,
+      stream_icon: art(`CH${ci * 12 + i + 1}`, (ci * 70 + i * 9) % 360, [4, 3]),
+      epg_channel_id: `ch${ci * 12 + i}`,
+      category_id: c.category_id,
+      // The news channels have catch-up, to preview recordings.
+      tv_archive: c.category_id === '1' ? 1 : 0,
+      tv_archive_duration: c.category_id === '1' ? 3 : 0,
+    })),
+  ),
+  ...moreLiveCategories.flatMap((c, ci) =>
+    Array.from({ length: 2 }, (_, i) => ({
+      num: 1000 + ci * 2 + i,
+      name: `${c.category_name.replace(' | ', ' ')} ${i + 1}`,
+      stream_id: 30000 + ci * 2 + i,
+      stream_icon: art(`${c.category_name.slice(0, 2)}${i + 1}`, (ci * 37) % 360, [4, 3]),
+      epg_channel_id: `more${ci * 2 + i}`,
+      category_id: c.category_id,
+      tv_archive: 0,
+      tv_archive_duration: 0,
+    })),
+  ),
+];
+liveCategories.push(...moreLiveCategories);
 
 const shows = [
   'Morning Briefing',

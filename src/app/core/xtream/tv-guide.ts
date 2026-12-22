@@ -29,12 +29,17 @@ export class TvGuide {
   /** Bumped by `refresh()`, so resources that list programmes reload. */
   readonly version = signal(0);
 
-  /** Programmes overlapping `from`..`to`, by `stream_id`. */
+  /**
+   * Programmes overlapping `from`..`to`, by `stream_id`. Without `shortEpg`,
+   * channels the full guide does not cover are left out rather than costing a
+   * request each.
+   */
   async programmes(
     streams: readonly LiveStream[],
     from: Date,
     to: Date,
     abortSignal?: AbortSignal,
+    { shortEpg = true }: { shortEpg?: boolean } = {},
   ): Promise<Map<string, Programme[]>> {
     const result = new Map<string, Programme[]>();
     const ids = [...new Set(streams.flatMap((s) => s.epg_channel_id || []))];
@@ -48,7 +53,7 @@ export class TvGuide {
 
     // Short EPG starts at the current programme, so it only helps windows that include now.
     const now = Date.now();
-    if (from.getTime() <= now && now < to.getTime()) {
+    if (shortEpg && from.getTime() <= now && now < to.getTime()) {
       const missing = streams
         .filter((s) => !result.has(String(s.stream_id)))
         .slice(0, SHORT_EPG_CHANNELS);

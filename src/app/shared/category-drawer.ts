@@ -1,43 +1,44 @@
-import { afterNextRender, DestroyRef, inject, Injector, signal } from '@angular/core';
+import { afterNextRender, inject, Injector, signal } from '@angular/core';
 
 import { Category } from '../core/xtream/xtream.models';
+import { categoryGroupKey, groupCategories } from './category-groups';
 import { ExtraCategory } from './category-list';
 
-/** What the category picker button says for the selected category. */
-export function categoryLabel(
+/**
+ * The selected category with its country in front, "Greece › News", as the
+ * category list groups it; `all` names no selection.
+ */
+export function categoryPath(
   selected: string | null | undefined,
   extras: readonly ExtraCategory[],
   categories: readonly Category[],
+  all: string,
 ): string {
   if (selected == null) {
-    return 'All';
+    return all;
   }
-  return (
-    extras.find((e) => e.id === selected)?.label ??
-    categories.find((c) => c.category_id === selected)?.category_name ??
-    'All'
-  );
+  const extra = extras.find((e) => e.id === selected);
+  if (extra) {
+    return extra.label.replace(/^★\s*/, '');
+  }
+  const category = categories.find((c) => c.category_id === selected);
+  if (!category) {
+    return all;
+  }
+  const key = categoryGroupKey(category);
+  const group = key === null ? undefined : groupCategories(categories).find((g) => g.key === key);
+  const entry = group?.categories.find((e) => e.category.category_id === selected);
+  return group && entry ? `${group.name} › ${entry.label}` : category.category_name;
 }
 
 /**
- * Opens and closes the category list on windows too narrow to show it beside
- * the content (see catalogue-layout.scss). Create it in a component field.
+ * Opens and closes the category list, which opens over the page as a drawer
+ * (see catalogue-layout.scss). Create it in a component field.
  */
 export class CategoryDrawer {
   private readonly injector = inject(Injector);
 
   readonly open = signal(false);
-
-  constructor() {
-    // Past the breakpoint the list is back in the layout, and an open drawer
-    // would leave the page inert.
-    const wide = globalThis.matchMedia?.('(min-width: 1024px)');
-    if (wide) {
-      const close = (event: MediaQueryListEvent) => event.matches && this.open.set(false);
-      wide.addEventListener('change', close);
-      inject(DestroyRef).onDestroy(() => wide.removeEventListener('change', close));
-    }
-  }
 
   /** Opens the list with focus in its filter box. */
   show(list: { focusFilter(): void }): void {

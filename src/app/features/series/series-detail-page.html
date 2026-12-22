@@ -1,4 +1,4 @@
-<button type="button" class="back" (click)="location.back()">← Back</button>
+<button type="button" class="back" (click)="location.back()"><svg appIcon="back"></svg>Back</button>
 
 @if (details.hasValue()) {
   @let show = details.value().info;
@@ -9,7 +9,7 @@
       S{{ current.episode.season }}E{{ current.episode.episode_num }} · {{ current.episode.title }}
     </h2>
   } @else {
-    <div class="hero">
+    <div class="hero" [style.--backdrop]="backdrop()">
       @if (show.cover) {
         <img class="cover" [src]="show.cover" alt="" />
       }
@@ -20,11 +20,22 @@
         @if (show.cast) {
           <p class="facts">Cast: {{ show.cast }}</p>
         }
-        @if (item(); as item) {
-          <div class="actions">
+        <div class="actions">
+          @if (next(); as next) {
+            <button
+              type="button"
+              class="primary"
+              (click)="season.set(next.season); play(next.episode)"
+            >
+              ▶ {{ next.resume ? 'Resume' : 'Play' }} S{{ next.episode.season }} · E{{
+                next.episode.episode_num
+              }}
+            </button>
+          }
+          @if (item(); as item) {
             <app-favourite-button [item]="item" [label]="true" />
-          </div>
-        }
+          }
+        </div>
       </div>
     </div>
   }
@@ -49,23 +60,30 @@
           (click)="play(episode)"
           [class.active]="playing()?.episode?.id === episode.id"
         >
-          @if (episode.info?.movie_image; as image) {
-            <img [src]="image" alt="" loading="lazy" />
-          }
+          <span class="thumb">
+            @if (episode.info?.movie_image; as image) {
+              <img [src]="image" alt="" loading="lazy" />
+            }
+            @if (watched(episode); as fraction) {
+              @if (!finished(episode)) {
+                <span class="bar" aria-hidden="true"
+                  ><span [style.width.%]="fraction * 100"></span
+                ></span>
+              }
+            }
+          </span>
           <span class="title">
             <strong>{{ episode.episode_num }}. {{ episode.title }}</strong>
             @if (episode.info?.duration; as duration) {
               <small>
+                @if (finished(episode)) {
+                  <svg appIcon="check" class="done"></svg>
+                }
                 {{ duration }}
                 @if (finished(episode)) {
-                  · ✓ Watched
+                  · Watched
                 }
               </small>
-            }
-            @if (watched(episode); as fraction) {
-              @if (!finished(episode)) {
-                <progress [value]="fraction" max="1"></progress>
-              }
             }
           </span>
         </button>

@@ -109,3 +109,11 @@ export function panelTime(date: Date, timeZone: string | undefined): string {
     format.formatToParts(date).find((p) => p.type === type)?.value ?? '00';
   return `${part('year')}-${part('month')}-${part('day')}:${part('hour')}-${part('minute')}`;
 }
+
+/** Time left in an airing programme, as "1 h 05 min" or "22 min"; `short` gives "1h 05m". */
+export function timeLeft(programme: Programme, now: Date, short = false): string {
+  const minutes = Math.max(1, Math.ceil((programme.end.getTime() - now.getTime()) / 60_000));
+  const [h, m] = [Math.floor(minutes / 60), minutes % 60];
+  const [hours, mins] = short ? ['h', 'm'] : [' h', ' min'];
+  return h > 0 ? `${h}${hours} ${String(m).padStart(2, '0')}${mins}` : `${m}${mins}`;
+}

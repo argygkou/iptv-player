@@ -3,6 +3,8 @@ import {
   afterRenderEffect,
   Component,
   computed,
+  DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
@@ -10,6 +12,7 @@ import {
   LOCALE_ID,
   resource,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -25,21 +28,29 @@ import {
   nowAndNext,
   panelTime,
   progress,
+  timeLeft,
 } from '../../core/xtream/epg';
 import { CatalogueStore, inCategory } from '../../core/xtream/catalogue-store';
 import { TvGuide } from '../../core/xtream/tv-guide';
 import { XtreamApi } from '../../core/xtream/xtream-api';
 import { LiveStream, Programme } from '../../core/xtream/xtream.models';
 import { CatalogueRefresh } from '../../shared/catalogue-refresh';
-import { hiddenCategoryIds, withoutHidden } from '../../shared/category-groups';
-import { categoryLabel, CategoryDrawer } from '../../shared/category-drawer';
+import {
+  firstCategory,
+  groupCategories,
+  hiddenCategoryIds,
+  withoutHidden,
+} from '../../shared/category-groups';
+import { LastCategory } from '../../core/library/last-category';
+import { CategoryDrawer, categoryPath } from '../../shared/category-drawer';
 import { CategoryList } from '../../shared/category-list';
 import { CategoryToggle } from '../../shared/category-toggle';
-import { ClearHistory } from '../../shared/clear-history';
 import { FavouriteButton } from '../../shared/favourite-button';
+import { Icon } from '../../shared/icon';
+import { Theatre } from '../../shared/theatre';
 import { Clock } from '../../shared/clock';
 import { InView } from '../../shared/in-view';
-import { FAVOURITES, isSavedList, RECENT } from '../../shared/saved-lists';
+import { FAVOURITES, isSavedList } from '../../shared/saved-lists';
 import { filterByName } from '../../shared/search';
 import { NativePlayback, PlayerInfo } from '../../shared/player/native-playback';
 import { liveFormat } from '../../shared/player/live-format';
@@ -51,6 +62,16 @@ const CATCHUP_LIST_HOURS = 24;
 const UPCOMING_HOURS = 12;
 /** Channels rendered at a time; more are added on scroll. */
 const CHANNEL_PAGE = 200;
+/** How often the channel rows' "on now" is fetched again, and how far ahead. */
+const ROW_GUIDE_EVERY = 30 * 60 * 1000;
+const ROW_GUIDE_AHEAD = 3 * HOUR;
+
+/** What a channel row shows about the programme on now. */
+interface OnNow {
+  title: string;
+  progress: number;
+  left: string;
+}
 
 @Component({
   selector: 'app-live-page',
@@ -58,8 +79,8 @@ const CHANNEL_PAGE = 200;
     CatalogueRefresh,
     CategoryList,
     CategoryToggle,
-    ClearHistory,
     FavouriteButton,
+    Icon,
     InView,
     VideoPlayer,
     DatePipe,
@@ -69,6 +90,8 @@ const CHANNEL_PAGE = 200;
   host: {
     '[class.playing]': '!!item()',
     '[class.show-guide]': "phonePanel() === 'guide'",
+    '[class.theatre]': 'theatre.on()',
+    '(document:keydown)': 'onKeydown($event)',
   },
 })
 export class LivePage {
@@ -81,20 +104,32 @@ export class LivePage {
   protected readonly clock = inject(Clock);
   protected readonly library = inject(LibraryStore);
   protected readonly fullscreen = inject(NativePlayback).fullscreen;
+  protected readonly theatre = inject(Theatre);
 
   /** Query params, bound through `withComponentInputBinding`. */
-  readonly category = input<string>();
+  readonly categoryParam = input<string | undefined>(undefined, { alias: 'category' });
   readonly channel = input<string>();
   /** Catch-up: start and end of the recorded programme, in Unix seconds. */
   readonly catchup = input<string>();
   readonly until = input<string>();
 
   protected readonly search = signal('');
-  protected readonly extras = [FAVOURITES, RECENT];
+  /** Recently watched channels are on My List, not here. */
+  protected readonly extras = [FAVOURITES];
   protected readonly favouritesId = FAVOURITES.id;
-  protected readonly recentId = RECENT.id;
 
   protected readonly drawer = new CategoryDrawer();
+  /** What the category dropdown says: "All channels", "Favourites" or "Greece › News". */
+  protected readonly pickerLabel = computed(() =>
+    this.search()
+      ? 'Searching every category'
+      : categoryPath(
+          this.category(),
+          this.extras,
+          this.categories.value() ?? [],
+          'Choose a category',
+        ),
+  );
   /**
    * On phones, what the space under the player shows. Back to the channels
    * whenever nothing plays, since the switch is only shown with a channel.
@@ -105,29 +140,63 @@ export class LivePage {
   });
 
   protected readonly categories = this.catalogue.liveCategories.load();
+  private readonly lastCategory = inject(LastCategory);
+  /**
+   * The category shown: the one in the link, the playing channel's, the one
+   * used last, the favourites, else the first. There is no "All": a panel
+   * can have thousands of channels.
+   */
+  protected readonly category = computed(() =>
+    // Nothing until the categories load, so no list shows and jumps away.
+    this.categories.isLoading()
+      ? this.categoryParam()
+      : (this.categoryParam() ??
+        this.channelCategory() ??
+        this.lastCategory.get('live', this.categories.value() ?? []) ??
+        (this.library.favouritesOf('live').length ? FAVOURITES.id : undefined) ??
+        firstCategory(this.categories.value() ?? [], this.library.categoryPrefs('live'))),
+  );
+  /** A channel opened without a category (from My List) shows its own. */
+  private readonly channelCategory = computed(() => {
+    const id = this.channel();
+    const stream = id && this.streams.value().find((s) => String(s.stream_id) === id);
+    return stream ? String(stream.category_id) : undefined;
+  });
+  /** Category names as the list shows them, for search results from every category. */
+  protected readonly categoryNames = computed(() => {
+    const names = new Map<string, string>();
+    for (const group of groupCategories(this.categories.value() ?? [])) {
+      for (const entry of group.categories) {
+        names.set(
+          entry.category.category_id,
+          group.key === null ? entry.label : `${group.name} › ${entry.label}`,
+        );
+      }
+    }
+    return names;
+  });
   /** Every channel; the categories and the saved lists pick from it. */
   protected readonly streams = this.catalogue.liveStreams.load();
   protected readonly lists = [this.categories, this.streams];
-  protected readonly categoryLabel = computed(() =>
-    categoryLabel(this.category(), this.extras, this.categories.value()),
-  );
   private readonly listed = computed(() => {
     const streams = this.streams.value();
     const category = this.category();
     if (category === FAVOURITES.id) {
       return pick(streams, this.library.favouritesOf('live'));
     }
-    if (category === RECENT.id) {
-      return pick(streams, this.library.recentChannels());
-    }
     if (category === undefined) {
-      // "All" leaves out the categories the user hid.
-      const prefs = this.library.categoryPrefs('live');
-      return withoutHidden(streams, hiddenCategoryIds(this.categories.value(), prefs));
+      return [];
     }
     return inCategory(streams, isSavedList(category) ? undefined : category);
   });
-  protected readonly visibleStreams = computed(() => filterByName(this.listed(), this.search()));
+  /** Search looks through every channel, outside the categories the user hid. */
+  private readonly searchable = computed(() => {
+    const prefs = this.library.categoryPrefs('live');
+    return withoutHidden(this.streams.value(), hiddenCategoryIds(this.categories.value(), prefs));
+  });
+  protected readonly visibleStreams = computed(() =>
+    this.search() ? filterByName(this.searchable(), this.search()) : this.listed(),
+  );
   /**
    * Providers have tens of thousands of channels; rendering them all makes
    * every change detection pass on this page slow.
@@ -140,6 +209,58 @@ export class LivePage {
     this.visibleStreams().slice(0, this.channelLimit()),
   );
   protected readonly channelPage = CHANNEL_PAGE;
+  /**
+   * What is on now on the listed channels, from the full guide only: short
+   * EPG would cost a request per channel. Fetched again every half hour.
+   */
+  private readonly rowGuideParams = computed(
+    () => ({
+      streams: this.shownStreams(),
+      slot: Math.floor(this.clock.now().getTime() / ROW_GUIDE_EVERY),
+      version: this.tvGuide.version(),
+    }),
+    // The clock ticks every 30 seconds; only a new slot loads the guide again.
+    {
+      equal: (a, b) => a.streams === b.streams && a.slot === b.slot && a.version === b.version,
+    },
+  );
+  private readonly rowGuide = resource({
+    params: () => this.rowGuideParams(),
+    loader: ({ params: { streams }, abortSignal }) => {
+      const now = new Date();
+      return this.tvGuide.programmes(
+        streams,
+        now,
+        new Date(now.getTime() + ROW_GUIDE_AHEAD),
+        abortSignal,
+        { shortEpg: false },
+      );
+    },
+  });
+  /** The last guide loaded, kept while the next loads so the rows do not flicker. */
+  private readonly rowProgrammes = linkedSignal<
+    Map<string, Programme[]> | undefined,
+    Map<string, Programme[]>
+  >({
+    source: () => (this.rowGuide.hasValue() ? this.rowGuide.value() : undefined),
+    computation: (loaded, previous) => loaded ?? previous?.value ?? new Map(),
+  });
+  protected readonly onNow = computed(() => {
+    const now = this.clock.now();
+    const result = new Map<string, OnNow>();
+    for (const [id, list] of this.rowProgrammes()) {
+      const current = list.find((p) => isAiring(p, now));
+      if (current) {
+        result.set(id, {
+          title: current.title,
+          progress: progress(current, now),
+          left: timeLeft(current, now, true),
+        });
+      }
+    }
+    return result;
+  });
+
   /** From all channels, so the one playing stays known while another category is browsed. */
   protected readonly selected = computed(
     () => {
@@ -271,6 +392,16 @@ export class LivePage {
     };
   });
 
+  /** The programme on now, for the line under the player. */
+  protected readonly current = computed(
+    () => this.recording() ?? nowAndNext(this.programmes(), this.clock.now()).current,
+  );
+  /** Only for what airs now: a recording has no time left on air. */
+  protected readonly currentLeft = computed(() => {
+    const current = this.current();
+    return current && !this.recording() ? timeLeft(current, this.clock.now()) : undefined;
+  });
+
   private readonly epgList = viewChild<ElementRef<HTMLElement>>('epgList');
 
   protected readonly isAiring = (p: Programme) => isAiring(p, this.clock.now());
@@ -283,6 +414,21 @@ export class LivePage {
     this.recording()?.start.getTime() === p.start.getTime();
 
   constructor() {
+    // Theatre mode belongs to this page; other pages get the rail back.
+    inject(DestroyRef).onDestroy(() => this.theatre.on.set(false));
+    // With nothing playing there is nothing to watch in theatre mode.
+    effect(() => {
+      if (!this.item()) {
+        untracked(() => this.theatre.on.set(false));
+      }
+    });
+    // A category opened from a link (the guide, My List) becomes the last used too.
+    effect(() => {
+      const param = this.categoryParam();
+      if (param !== undefined) {
+        untracked(() => this.lastCategory.set('live', param));
+      }
+    });
     // Bring what is on (or the recording being watched) into view, past the archive above it.
     // Not on every clock tick, so reading ahead is not interrupted.
     afterRenderEffect(() => {
@@ -302,16 +448,40 @@ export class LivePage {
     });
   }
 
+  /** T toggles theatre mode and Escape leaves it, unless typing in a box. */
+  protected onKeydown(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (event.ctrlKey || event.metaKey || event.altKey || target?.closest('input, textarea')) {
+      return;
+    }
+    if ((event.key === 't' || event.key === 'T') && this.item()) {
+      this.theatre.toggle();
+    } else if (event.key === 'Escape' && this.theatre.on() && !this.drawer.open()) {
+      this.theatre.on.set(false);
+    }
+  }
+
+  protected categoryId(stream: LiveStream): string {
+    return String(stream.category_id);
+  }
+
   protected selectCategory(categoryId: string | null): void {
+    this.search.set('');
     void this.router.navigate([], {
       queryParams: { category: categoryId },
       queryParamsHandling: 'merge',
     });
   }
 
+  /**
+   * Keeps the open category in the link, so a channel picked from the
+   * favourites does not move the list to its own category; a search result
+   * opens its own.
+   */
   protected selectChannel(stream: LiveStream): void {
+    const category = this.search() ? this.categoryId(stream) : this.category();
     void this.router.navigate([], {
-      queryParams: { channel: String(stream.stream_id), catchup: null, until: null },
+      queryParams: { category, channel: String(stream.stream_id), catchup: null, until: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

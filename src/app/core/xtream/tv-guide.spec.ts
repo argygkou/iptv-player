@@ -45,6 +45,25 @@ describe('TvGuide', () => {
     expect(tvGuide.updatedAt()).toBe(updatedAt);
   });
 
+  it('leaves out channels the full guide lacks when short EPG is off', async () => {
+    const tvGuide = setup();
+    api.guide.mockResolvedValue({
+      updatedAt: new Date(1_000_000),
+      programmes: new Map([['news.gr', [show('Full', -0.5)]]]),
+    });
+
+    const result = await tvGuide.programmes(
+      [stream(1, 'news.gr'), stream(2, null)],
+      new Date(Date.now() - HOUR),
+      new Date(Date.now() + HOUR),
+      undefined,
+      { shortEpg: false },
+    );
+
+    expect([...result.keys()]).toEqual(['1']);
+    expect(api.shortEpg).not.toHaveBeenCalled();
+  });
+
   it('only falls back for windows that include now', async () => {
     const tvGuide = setup();
     api.guide.mockRejectedValue('TV guide unavailable: 404');

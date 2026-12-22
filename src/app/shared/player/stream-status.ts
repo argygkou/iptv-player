@@ -13,14 +13,23 @@ import { describeFailure, StreamState } from './stream-retry';
     <div class="retrying" role="status">
       @if (retrying(); as retrying) {
         <span class="spinner" aria-hidden="true"></span>
-        <p>Reconnecting… attempt {{ retrying.attempt }} of {{ retrying.of }}</p>
+        <p>
+          Reconnecting
+          <span class="count">{{ retrying.attempt }} of {{ retrying.of }}</span>
+        </p>
         <button type="button" (click)="stop.emit()">Stop</button>
       }
     </div>
     @if (failure(); as failure) {
       <div class="failed" role="alert">
-        <p>This stream could not be played ({{ failure }}).</p>
-        <button type="button" (click)="retry.emit()">Try again</button>
+        <svg class="warning" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7.5v5.5M12 16.5h.01" />
+        </svg>
+        <p>
+          Can't play this stream <span class="count">({{ failure }})</span>
+        </p>
+        <button type="button" class="again" (click)="retry.emit()">Try again</button>
       </div>
     }
   `,
@@ -34,36 +43,60 @@ import { describeFailure, StreamState } from './stream-retry';
       padding: 0;
       background: none;
     }
+    /* A slim pill over the picture rather than a box that hides it. */
     .retrying,
     .failed {
       /* Above the touch controls of the iOS player. */
       position: relative;
       z-index: 1;
-      display: grid;
-      justify-items: center;
-      gap: 0.75rem;
-      max-width: 32rem;
-      padding: 1rem 1.25rem;
-      border-radius: var(--radius);
-      background: rgb(0 0 0 / 75%);
-      text-align: center;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      max-width: calc(100% - 2rem);
+      padding: 0.35rem 0.4rem 0.35rem 0.9rem;
+      border: 1px solid rgb(255 255 255 / 10%);
+      border-radius: 999px;
+      background: rgb(10 12 16 / 72%);
+      backdrop-filter: blur(12px);
+      color: #fff;
+      font-size: 0.85rem;
       pointer-events: auto;
 
       p {
+        min-width: 0;
         margin: 0;
       }
     }
-    .retrying {
-      color: var(--text);
+    .count {
+      color: #b9c1ce;
     }
-    .failed {
-      color: var(--danger);
+    button {
+      padding: 0.3rem 0.8rem;
+      border: 0;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 12%);
+      color: #fff;
+      font-size: 0.8rem;
+    }
+    .again {
+      background: var(--accent-strong);
+      font-weight: 600;
+    }
+    .warning {
+      flex: none;
+      width: 1.1rem;
+      height: 1.1rem;
+      fill: none;
+      stroke: #ff8a85;
+      stroke-width: 2;
+      stroke-linecap: round;
     }
     .spinner {
-      width: 1.5rem;
-      height: 1.5rem;
-      border: 2px solid var(--border);
-      border-top-color: var(--accent);
+      flex: none;
+      width: 0.95rem;
+      height: 0.95rem;
+      border: 2px solid rgb(255 255 255 / 25%);
+      border-top-color: #fff;
       border-radius: 50%;
       animation: spin 0.9s linear infinite;
     }

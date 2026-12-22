@@ -2,6 +2,7 @@ import { NO_CATEGORY_PREFS } from '../core/library/library.models';
 import { Category } from '../core/xtream/xtream.models';
 import {
   categoryGroupKey,
+  firstCategory,
   groupCategories,
   groupName,
   hiddenCategoryIds,
@@ -87,5 +88,28 @@ describe('hidden categories', () => {
   it('leaves items of hidden categories out', () => {
     const items = [{ category_id: '1' }, { category_id: '3' }];
     expect(withoutHidden(items, new Set(['1']))).toEqual([{ category_id: '3' }]);
+  });
+});
+
+describe('firstCategory', () => {
+  const list = [
+    category('1', 'UK | News'),
+    category('2', 'Documentaries'),
+    category('3', 'UK | Sports'),
+  ];
+
+  it('opens the first pinned category that is still shown', () => {
+    expect(firstCategory(list, { ...NO_CATEGORY_PREFS, pinned: ['9', '3'] })).toBe('3');
+  });
+
+  it('else the first shown category in the grouped order', () => {
+    expect(firstCategory(list, NO_CATEGORY_PREFS)).toBe('1');
+    expect(firstCategory(list, { ...NO_CATEGORY_PREFS, hiddenGroups: ['UNITED KINGDOM'] })).toBe(
+      '2',
+    );
+  });
+
+  it('has nothing to open without categories', () => {
+    expect(firstCategory([], NO_CATEGORY_PREFS)).toBeUndefined();
   });
 });

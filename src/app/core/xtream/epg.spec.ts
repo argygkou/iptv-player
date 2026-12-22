@@ -7,6 +7,7 @@ import {
   nowAndNext,
   panelTime,
   progress,
+  timeLeft,
   toProgramme,
 } from './epg';
 import { LiveStream, Programme } from './xtream.models';
@@ -98,5 +99,18 @@ describe('epg', () => {
       expect(panelTime(now, 'Not/AZone')).toBe('2026-10-30:20-00');
       expect(panelTime(now, undefined)).toBe('2026-10-30:20-00');
     });
+  });
+
+  it('says how long an airing programme has left', () => {
+    const programme: Programme = {
+      title: 'News',
+      description: '',
+      start: new Date(2026, 0, 1, 20, 0),
+      end: new Date(2026, 0, 1, 21, 30),
+    };
+
+    expect(timeLeft(programme, new Date(2026, 0, 1, 21, 8))).toBe('22 min');
+    expect(timeLeft(programme, new Date(2026, 0, 1, 20, 25), true)).toBe('1h 05m');
+    expect(timeLeft(programme, new Date(2026, 0, 1, 21, 29, 50))).toBe('1 min');
   });
 });

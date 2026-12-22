@@ -20,6 +20,7 @@ import {
 } from '../../core/library/library.models';
 import { XtreamApi } from '../../core/xtream/xtream-api';
 import { Episode, SeriesInfo } from '../../core/xtream/xtream.models';
+import { Icon } from '../../shared/icon';
 import { FavouriteButton } from '../../shared/favourite-button';
 import { VideoPlayer } from '../../shared/player/video-player';
 
@@ -56,7 +57,7 @@ interface Playing {
 
 @Component({
   selector: 'app-series-detail-page',
-  imports: [FavouriteButton, VideoPlayer],
+  imports: [FavouriteButton, Icon, VideoPlayer],
   templateUrl: './series-detail-page.html',
   styleUrls: ['../movies/detail.scss', './series-detail-page.scss'],
 })
@@ -87,6 +88,24 @@ export class SeriesDetailPage {
     }
     const { info } = this.details.value();
     return { kind: 'series', id: this.id(), name: info.name, image: info.cover ?? '' };
+  });
+
+  /**
+   * The episode the Resume button plays: the one last left part-way, or the
+   * first one when none was.
+   */
+  protected readonly next = computed(() => {
+    const all = [...this.seasons().values()].flat();
+    const left = this.library
+      .continueWatching()
+      .find((w) => w.kind === 'episode' && w.seriesId === this.id());
+    const resumed = left && all.find((e) => String(e.id) === left.id);
+    const episode = resumed ?? all[0];
+    return episode && { episode, season: String(episode.season), resume: !!resumed };
+  });
+  protected readonly backdrop = computed(() => {
+    const url = this.details.hasValue() ? this.details.value().info.backdrop_path?.[0] : undefined;
+    return url ? `url("${url}")` : null;
   });
 
   protected readonly playing = signal<Playing | null>(null);

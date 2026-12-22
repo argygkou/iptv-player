@@ -2,13 +2,18 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, resource, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { LastCategory } from '../../core/library/last-category';
 import { LibraryStore } from '../../core/library/library-store';
 import { canCatchUp, isAiring } from '../../core/xtream/epg';
 import { CatalogueStore, inCategory } from '../../core/xtream/catalogue-store';
 import { TvGuide } from '../../core/xtream/tv-guide';
 import { Category, LiveStream, Programme } from '../../core/xtream/xtream.models';
 import { groupCategories, isCategoryHidden } from '../../shared/category-groups';
+import { CategoryDrawer, categoryPath } from '../../shared/category-drawer';
+import { CategoryList } from '../../shared/category-list';
+import { CategoryToggle } from '../../shared/category-toggle';
 import { Clock } from '../../shared/clock';
+import { isSavedList } from '../../shared/saved-lists';
 
 const MINUTE = 60_000;
 const WINDOW_MINUTES = 6 * 60;
@@ -48,7 +53,7 @@ export function programmeAction(
 
 @Component({
   selector: 'app-guide-page',
-  imports: [DatePipe],
+  imports: [CategoryList, CategoryToggle, DatePipe],
   templateUrl: './guide-page.html',
   styleUrl: './guide-page.scss',
 })
@@ -65,6 +70,8 @@ export class GuidePage {
   protected readonly refreshing = signal(false);
 
   private readonly catalogue = inject(CatalogueStore);
+  /** Shared with Live TV, so the guide opens on the category being watched. */
+  private readonly lastCategory = inject(LastCategory);
   protected readonly categories = this.catalogue.liveCategories.load();
   private readonly allChannels = this.catalogue.liveStreams.load();
   /** The live categories as the sidebar arranges them: pinned first, grouped, none hidden. */
@@ -86,8 +93,14 @@ export class GuidePage {
   protected readonly activeCategory = computed<string | undefined>(() => {
     const { pinned, groups } = this.categoryMenu();
     const first = pinned.at(0) ?? groups.at(0)?.categories.at(0)?.category;
-    return this.category() ?? first?.category_id;
+    // The favourites are a Live TV list; the guide shows provider categories.
+    const last = this.lastCategory.get('live', this.categories.value() ?? []);
+    return this.category() ?? (last && !isSavedList(last) ? last : undefined) ?? first?.category_id;
   });
+  protected readonly drawer = new CategoryDrawer();
+  protected readonly pickerLabel = computed(() =>
+    categoryPath(this.activeCategory(), [], this.categories.value() ?? [], 'Choose a category'),
+  );
   protected readonly channels = computed(() =>
     this.activeCategory() === undefined
       ? []
@@ -171,7 +184,8 @@ export class GuidePage {
     }
   }
 
-  protected selectCategory(categoryId: string): void {
+  protected selectCategory(categoryId: string | null): void {
+    this.lastCategory.set('live', categoryId);
     void this.router.navigate([], { queryParams: { category: categoryId } });
   }
 

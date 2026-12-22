@@ -232,3 +232,18 @@ export function withoutHidden<T extends { category_id: string | null | undefined
 ): readonly T[] {
   return hidden.size ? items.filter((item) => !hidden.has(String(item.category_id))) : items;
 }
+
+/** Where a list without "All" opens the first time: the first pinned category, else the first shown. */
+export function firstCategory(
+  categories: readonly Category[],
+  prefs: CategoryPrefs,
+): string | undefined {
+  const shown = categories.filter((c) => !isCategoryHidden(c, prefs));
+  const ids = new Set(shown.map((c) => c.category_id));
+  return (
+    prefs.pinned.find((id) => ids.has(id)) ??
+    groupCategories(categories)
+      .flatMap((group) => group.categories)
+      .find((entry) => ids.has(entry.category.category_id))?.category.category_id
+  );
+}

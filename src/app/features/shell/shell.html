@@ -1,15 +1,12 @@
 <header class="topbar">
   <div class="brand">
-    <img src="logo.svg" alt="" width="24" height="24" />
+    <img src="logo.svg" alt="" width="26" height="26" />
     Infinite IPTV
   </div>
   <ng-container *ngTemplateOutlet="accountLink" />
 </header>
 <nav aria-label="Sections">
-  <div class="brand">
-    <img src="logo.svg" alt="" width="28" height="28" />
-    Infinite IPTV
-  </div>
+  <img class="logo" src="logo.svg" alt="" width="36" height="36" />
   @for (section of sections; track section.path) {
     <a
       class="section"
@@ -17,14 +14,13 @@
       routerLinkActive="active"
       ariaCurrentWhenActive="page"
     >
-      <span class="icon" aria-hidden="true">{{ section.icon }}</span>
+      <svg [appIcon]="section.icon"></svg>
       <span class="label">{{ section.label }}</span>
     </a>
   }
   <div class="rail-account">
     <ng-container *ngTemplateOutlet="accountLink" />
   </div>
-  <app-account-panel class="footer" />
 </nav>
 <main>
   <router-outlet />
@@ -40,10 +36,7 @@
       updates.supported() && updates.showBanner() ? 'Account, update available' : 'Account'
     "
   >
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21a8 8 0 0 1 16 0" />
-    </svg>
+    <svg appIcon="account"></svg>
     @if (updates.supported() && updates.showBanner()) {
       <span class="dot" aria-hidden="true"></span>
     }

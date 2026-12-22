@@ -2,21 +2,25 @@
 // compact < 600px (phones), medium 600-1023px (tablets, narrow windows), expanded >= 1024px.
 :host {
   display: grid;
-  grid-template: 'nav main' 1fr / 220px 1fr;
+  grid-template: 'nav main' 1fr / auto 1fr;
   height: 100%;
 }
 
+// Icon rail with a short label under each icon.
 nav {
   grid-area: nav;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  align-items: center;
+  gap: 0.35rem;
   min-height: 0;
-  padding: max(1rem, env(safe-area-inset-top)) 0.75rem max(1rem, env(safe-area-inset-bottom));
-  padding-left: max(0.75rem, env(safe-area-inset-left));
+  // The notch inset in landscape is added to the rail, not taken out of it.
+  width: calc(76px + max(0px, env(safe-area-inset-left) - 0.5rem));
+  box-sizing: border-box;
+  padding: max(1rem, env(safe-area-inset-top)) 0.5rem max(1rem, env(safe-area-inset-bottom));
+  padding-left: max(0.5rem, env(safe-area-inset-left));
   overflow-y: auto;
   border-right: 1px solid var(--border);
-  background: var(--surface);
 }
 
 main {
@@ -27,14 +31,19 @@ main {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0 0.75rem 1rem;
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: var(--text);
+// Theatre mode (Live TV): the player gets the rail's room too.
+@media (min-width: 600px) {
+  :host(.theatre) {
+    grid-template-columns: 0 1fr;
+
+    nav {
+      display: none;
+    }
+  }
+}
+
+.logo {
+  margin-bottom: 0.75rem;
 }
 
 a {
@@ -48,12 +57,33 @@ a {
 
 .section {
   display: flex;
-  gap: 0.75rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: var(--radius);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  width: 100%;
+  min-height: 58px;
+  padding: 0.45rem 0.2rem;
+  box-sizing: border-box;
+  border-radius: 12px;
+  text-align: center;
+
+  svg {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+
+  .label {
+    font-size: 0.7rem;
+  }
 
   &.active {
-    background: var(--accent-soft);
+    background: var(--selected);
+    font-weight: 600;
+
+    svg {
+      color: var(--accent);
+    }
   }
 }
 
@@ -63,14 +93,12 @@ a {
   }
 }
 
-.footer {
-  margin-top: auto;
-  padding: 0 0.75rem;
+.topbar {
+  display: none;
 }
 
-.topbar,
 .rail-account {
-  display: none;
+  margin-top: auto;
 }
 
 .account-link {
@@ -79,86 +107,26 @@ a {
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: var(--radius);
+  border-radius: 50%;
+  background: var(--surface);
 
   &.active {
-    background: var(--accent-soft);
-  }
-
-  svg {
-    width: 1.4rem;
-    height: 1.4rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
+    background: var(--selected);
+    color: var(--accent);
   }
 
   .dot {
     position: absolute;
-    top: 9px;
-    right: 9px;
-    width: 8px;
-    height: 8px;
+    top: 6px;
+    right: 6px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
     background: var(--accent);
   }
 }
 
-// Medium: icon rail with short labels under each icon.
-@media (max-width: 1023px) {
-  :host {
-    grid-template-columns: auto 1fr;
-  }
-
-  nav {
-    align-items: center;
-    // The notch inset in landscape is added to the rail, not taken out of it.
-    width: calc(76px + max(0px, env(safe-area-inset-left) - 0.4rem));
-    box-sizing: border-box;
-    padding-inline: 0.4rem;
-    padding-left: max(0.4rem, env(safe-area-inset-left));
-  }
-
-  nav > .brand {
-    padding: 0 0 0.75rem;
-
-    // Logo only; the name would not fit.
-    font-size: 0;
-  }
-
-  .section {
-    flex-direction: column;
-    align-items: center;
-    gap: 0.2rem;
-    width: 100%;
-    min-height: 56px;
-    justify-content: center;
-    padding: 0.4rem 0.2rem;
-    box-sizing: border-box;
-    text-align: center;
-
-    .icon {
-      font-size: 1.25rem;
-      line-height: 1;
-    }
-
-    .label {
-      font-size: 0.7rem;
-    }
-  }
-
-  .rail-account {
-    display: block;
-    margin-top: auto;
-  }
-
-  .footer {
-    display: none;
-  }
-}
-
-// Compact: top bar plus a bottom tab bar.
+// Compact: top bar plus a translucent bottom tab bar.
 @media (max-width: 599px) {
   :host {
     grid-template:
@@ -173,14 +141,15 @@ a {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: env(safe-area-inset-top) max(0.5rem, env(safe-area-inset-right)) 0
+    padding: env(safe-area-inset-top) max(0.5rem, env(safe-area-inset-right)) 0.25rem
       max(1rem, env(safe-area-inset-left));
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
 
     .brand {
-      padding: 0;
-      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 1.05rem;
+      font-weight: 700;
     }
   }
 
@@ -189,13 +158,16 @@ a {
     align-items: stretch;
     gap: 0;
     width: auto;
-    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    padding: 0.25rem env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
     overflow: visible;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid rgb(255 255 255 / 7%);
     border-right: 0;
+    background: rgb(14 16 22 / 88%);
+    backdrop-filter: blur(20px);
   }
 
-  nav > .brand,
+  .logo,
   .rail-account {
     display: none;
   }
@@ -203,14 +175,26 @@ a {
   .section {
     flex: 1;
     min-width: 0;
-    min-height: 56px;
+    min-height: 52px;
     border-radius: 0;
+
+    svg {
+      width: 1.55rem;
+      height: 1.55rem;
+    }
 
     .label {
       max-width: 100%;
       overflow: hidden;
+      font-size: 0.66rem;
       white-space: nowrap;
       text-overflow: ellipsis;
+    }
+
+    // A tab bar shows the current tab by colour.
+    &.active {
+      background: none;
+      color: var(--accent);
     }
   }
 

@@ -4,6 +4,7 @@
   kind="live"
   [class.open]="drawer.open()"
   [extras]="extras"
+  [showAll]="false"
   [categories]="categories.value()"
   [selected]="category() ?? null"
   (selectedChange)="selectCategory($event); drawer.hide(toggle)"
@@ -16,29 +17,27 @@
 }
 
 <section class="content channels" id="channels" [inert]="drawer.open()">
-  <div class="toolbar">
-    <button
-      appCategoryToggle
-      #toggle
-      [label]="categoryLabel()"
-      [expanded]="drawer.open()"
-      (click)="drawer.toggle(categoryList, toggle)"
-    ></button>
+  <div class="head">
+    <div class="heading">
+      <h1>Live TV</h1>
+      <span class="count">{{ visibleStreams().length }} channels</span>
+    </div>
     <input
       #searchBox
       type="search"
       placeholder="Search channels"
+      aria-label="Search channels"
       [value]="search()"
       (input)="search.set($any($event.target).value)"
     />
-    <span class="count">{{ visibleStreams().length }}</span>
-    @if (category() === recentId) {
-      <app-clear-history
-        list="Recently watched"
-        [items]="library.recentChannels()"
-        (cleared)="searchBox.focus()"
-      />
-    }
+    <button
+      appCategoryToggle
+      #toggle
+      class="picker"
+      [label]="pickerLabel()"
+      [expanded]="drawer.open()"
+      (click)="drawer.toggle(categoryList, toggle)"
+    ></button>
   </div>
   <ul class="scroll">
     @if (streams.isLoading()) {
@@ -58,10 +57,26 @@
           } @else {
             <span class="logo-placeholder"></span>
           }
-          <span class="name">{{ stream.name }}</span>
-          @if (isFavourite(stream)) {
-            <span class="star" aria-label="Favourite">★</span>
-          }
+          <span class="about">
+            <span class="line">
+              <span class="name">{{ stream.name }}</span>
+              @if (isFavourite(stream)) {
+                <span class="star" aria-label="Favourite">★</span>
+              }
+              @if (onNow().get(channelId(stream)); as now) {
+                <span class="left">{{ now.left }}</span>
+              }
+            </span>
+            @if (search()) {
+              <span class="in">{{ categoryNames().get(categoryId(stream)) }}</span>
+            }
+            @if (onNow().get(channelId(stream)); as now) {
+              <span class="on-now">{{ now.title }}</span>
+              <span class="bar" aria-hidden="true"
+                ><span [style.width.%]="now.progress * 100"></span
+              ></span>
+            }
+          </span>
         </button>
       </li>
     } @empty {
@@ -96,8 +111,30 @@
 
   @if (item(); as item) {
     <div class="title">
-      <h2>{{ item.name }}</h2>
+      @if (item.image) {
+        <img class="logo" [src]="item.image" alt="" />
+      }
+      <div class="what">
+        <p class="meta">
+          {{ item.name }}
+          @if (current(); as current) {
+            · {{ current.start | date: 'HH:mm' }} – {{ current.end | date: 'HH:mm' }} ·
+            {{ currentLeft() }} left
+          }
+        </p>
+        <h2>{{ current()?.title ?? item.name }}</h2>
+      </div>
       <app-favourite-button [item]="item" [label]="true" />
+      <button
+        type="button"
+        class="theatre-toggle"
+        [attr.aria-pressed]="theatre.on()"
+        (click)="theatre.toggle()"
+      >
+        <svg appIcon="theatre"></svg>
+        {{ theatre.on() ? 'Leave theatre' : 'Theatre' }}
+        <kbd>T</kbd>
+      </button>
     </div>
   }
 
