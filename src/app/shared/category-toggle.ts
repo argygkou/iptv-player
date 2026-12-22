@@ -2,7 +2,8 @@ import { Component, ElementRef, inject, input } from '@angular/core';
 
 /**
  * Button that opens the category list on narrow windows, named after the
- * selected category. Hidden by catalogue-layout.scss when the list fits.
+ * selected category. Hidden when the list fits beside the content, unless
+ * `always` (pages whose list is a drawer at every width).
  */
 @Component({
   selector: 'button[appCategoryToggle]',
@@ -16,6 +17,7 @@ import { Component, ElementRef, inject, input } from '@angular/core';
     'aria-controls': 'categories',
     '[attr.aria-expanded]': 'expanded()',
     '[attr.aria-label]': "'Categories: ' + label()",
+    '[class.always]': 'always()',
   },
   styles: `
     :host {
@@ -40,6 +42,9 @@ import { Component, ElementRef, inject, input } from '@angular/core';
       white-space: nowrap;
       text-overflow: ellipsis;
     }
+    :host(.always) {
+      display: inline-flex;
+    }
     @media (max-width: 1023px) {
       :host {
         display: inline-flex;
@@ -57,6 +62,7 @@ export class CategoryToggle {
 
   readonly label = input.required<string>();
   readonly expanded = input(false);
+  readonly always = input(false);
 
   focus(): void {
     this.host.nativeElement.focus();

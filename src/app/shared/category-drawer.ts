@@ -21,17 +21,18 @@ export function categoryLabel(
 
 /**
  * Opens and closes the category list on windows too narrow to show it beside
- * the content (see catalogue-layout.scss). Create it in a component field.
+ * the content (see catalogue-layout.scss), or at every width with `always`.
+ * Create it in a component field.
  */
 export class CategoryDrawer {
   private readonly injector = inject(Injector);
 
   readonly open = signal(false);
 
-  constructor() {
+  constructor(options: { always?: boolean } = {}) {
     // Past the breakpoint the list is back in the layout, and an open drawer
     // would leave the page inert.
-    const wide = globalThis.matchMedia?.('(min-width: 1024px)');
+    const wide = options.always ? undefined : globalThis.matchMedia?.('(min-width: 1024px)');
     if (wide) {
       const close = (event: MediaQueryListEvent) => event.matches && this.open.set(false);
       wide.addEventListener('change', close);

@@ -1,12 +1,84 @@
 :host {
-  grid-template-columns: clamp(220px, 20vw, 300px) clamp(260px, 24vw, 420px) 1fr;
+  // The category drawer covers exactly this column: on Windows and macOS the
+  // picture is a native view above the page, which nothing can cover.
+  --channels-width: clamp(300px, 24vw, 380px);
+
+  position: relative;
+  grid-template-columns: var(--channels-width) minmax(0, 1fr);
+}
+
+// The categories open as a drawer at every width (see catalogue-layout.scss).
+app-category-list {
+  display: none;
+}
+
+app-category-list.open {
+  display: flex;
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 20;
+  width: var(--channels-width);
+  box-sizing: border-box;
+  background: var(--bg);
+}
+
+.scrim {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  background: rgb(0 0 0 / 55%);
+}
+
+.channels {
+  border-right: 1px solid var(--border);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.1rem 1rem 0.6rem;
+
+  input {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+
+  h1 {
+    margin: 0;
+    font-size: 1.45rem;
+    letter-spacing: -0.01em;
+  }
+
+  .count {
+    flex: 1;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+}
+
+.chips {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  .category-toggle {
+    flex: none;
+  }
 }
 
 .channels ul {
   list-style: none;
   margin: 0;
-  padding: 0.5rem;
-  border-right: 1px solid var(--border);
+  padding: 0.25rem 0.5rem 0.5rem;
 }
 
 .channels li button {
@@ -14,7 +86,7 @@
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  padding: 0.4rem 0.6rem;
+  padding: 0.5rem 0.6rem;
   border: 0;
   border-radius: var(--radius);
   background: none;
@@ -29,25 +101,65 @@
   }
 
   &.active {
-    background: var(--accent-soft);
+    background: var(--selected);
   }
 }
 
 .channels img,
 .logo-placeholder {
   flex: none;
-  width: 40px;
-  height: 30px;
+  width: 42px;
+  height: 42px;
   object-fit: contain;
-  border-radius: 4px;
+  border-radius: 9px;
   background: var(--surface);
+}
+
+.about {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
 }
 
 .name {
   flex: 1;
   overflow: hidden;
+  font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.left,
+.on-now {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.on-now {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bar {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
 }
 
 .star {
@@ -57,36 +169,86 @@
 .title {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: 0.9rem;
+
+  .logo {
+    flex: none;
+    width: 46px;
+    height: 46px;
+    object-fit: contain;
+    border-radius: 10px;
+    background: var(--surface);
+  }
+
+  .what {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .meta {
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  kbd {
+    padding: 0 0.3rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.7rem;
+  }
+}
+
+.theatre-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+
+  svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  &[aria-pressed='true'] svg {
+    color: var(--accent);
+  }
 }
 
 .now-playing {
-  padding: 1rem;
-  gap: 0.75rem;
+  padding: 1rem 1.5rem 1rem 1rem;
+  gap: 0.9rem;
 
   h2 {
-    margin: 0;
+    margin: 0.1rem 0 0;
     overflow: hidden;
+    font-size: 1.3rem;
+    letter-spacing: -0.01em;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
 }
 
-// On a large or maximised window a full-width 16:9 player would push the
-// programme list off screen, so the player is capped at about half the height.
+// The player takes the column's width, short of pushing the title and a few
+// programmes off screen.
 app-video-player,
 .idle {
   flex: none;
-  width: min(100%, calc(55vh * 16 / 9));
+  width: min(100%, calc((100vh - 15rem) * 16 / 9));
   align-self: center;
+  border-radius: 14px;
+  overflow: hidden;
 }
 
 .idle {
   display: grid;
   place-items: center;
   aspect-ratio: 16 / 9;
-  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text-muted);
 }
@@ -99,18 +261,19 @@ app-video-player,
 
   li {
     display: grid;
-    gap: 0.25rem;
+    gap: 0.2rem;
     padding: 0.6rem 0.75rem;
     border-radius: var(--radius);
   }
 
-  .airing {
-    background: var(--surface);
-    border-left: 3px solid var(--accent);
+  .airing,
+  .playing {
+    background: var(--selected);
   }
 
-  .playing {
-    background: var(--accent-soft);
+  .airing time {
+    color: #ff6f69;
+    font-weight: 600;
   }
 
   .when {
@@ -139,6 +302,7 @@ app-video-player,
   progress {
     width: 100%;
     height: 4px;
+    accent-color: var(--live);
   }
 }
 
@@ -149,7 +313,26 @@ app-video-player,
   gap: 1rem;
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius);
-  background: var(--accent-soft);
+  background: var(--selected);
+}
+
+// Theatre mode: the channel column steps aside (the shell hides its rail),
+// and the player fills the window with the title under it.
+:host(.theatre) {
+  grid-template-columns: minmax(0, 1fr);
+
+  .channels {
+    display: none;
+  }
+
+  app-video-player,
+  .idle {
+    width: min(100%, calc((100vh - 7rem) * 16 / 9));
+  }
+
+  .epg {
+    display: none;
+  }
 }
 
 .error {
@@ -158,9 +341,14 @@ app-video-player,
 
 // In a wide window a 16:9 player fills the column's height and leaves the guide
 // no room below it, so the guide moves beside the player, in fullscreen too.
-$guide-width: 360px;
+$guide-width: 380px;
 
 @media (min-aspect-ratio: 2/1) and (min-width: 1400px) {
+  // Beside the player, the guide stays in theatre mode too.
+  :host(.theatre) .epg {
+    display: block;
+  }
+
   .now-playing {
     display: grid;
     grid-template-columns: minmax(0, 1fr) $guide-width;
@@ -172,7 +360,7 @@ $guide-width: 360px;
       grid-column: 1;
       justify-self: center;
       width: 100%;
-      max-width: calc((100vh - 13rem) * 16 / 9);
+      max-width: calc((100vh - 7rem) * 16 / 9);
     }
 
     .title,
@@ -217,37 +405,59 @@ $guide-width: 360px;
   }
 }
 
-// Medium: channels beside the player; categories open as a drawer.
+// Medium: a narrower channel column.
 @media (max-width: 1023px) {
   :host {
-    grid-template-columns: clamp(240px, 34vw, 320px) minmax(0, 1fr);
+    --channels-width: clamp(260px, 36vw, 320px);
+  }
+
+  .title kbd {
+    display: none;
   }
 }
 
 // Compact: the player pinned on top, with the channels or the guide under it.
 @media (max-width: 599px) {
   :host {
+    --channels-width: 100%;
+
     display: flex;
     flex-direction: column;
   }
 
   .channels {
     flex: 1;
+    min-height: 0;
+    border-right: 0;
+  }
 
-    ul {
-      border-right: 0;
-    }
+  .head {
+    padding: 0.5rem 1rem 0.4rem;
+  }
+
+  // The tab says where we are, and the top bar has room for the count.
+  .heading {
+    display: none;
   }
 
   .now-playing {
     order: -1;
     flex: none;
-    gap: 0.5rem;
-    padding: 0 0 0.5rem;
-    border-bottom: 1px solid var(--border);
+    gap: 0.6rem;
+    padding: 0 0 0.25rem;
 
     app-video-player {
       width: 100%;
+      border-radius: 0;
+    }
+
+    .theatre-toggle {
+      display: none;
+    }
+
+    .title .logo {
+      width: 42px;
+      height: 42px;
     }
 
     .title,
@@ -270,19 +480,24 @@ $guide-width: 360px;
     display: none;
   }
 
+  // A segmented control.
   .phone-switch {
     display: flex;
-    gap: 0.5rem;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--surface);
 
     button {
       flex: 1;
-      min-height: 40px;
+      min-height: 38px;
+      border: 0;
+      border-radius: 9px;
       color: var(--text-muted);
 
       &[aria-pressed='true'] {
-        border-color: var(--accent);
-        background: var(--accent-soft);
+        background: #2a3242;
         color: var(--text);
+        font-weight: 600;
       }
     }
   }

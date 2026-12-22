@@ -3,6 +3,7 @@ import {
   afterRenderEffect,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -25,6 +26,7 @@ import {
   nowAndNext,
   panelTime,
   progress,
+  timeLeft,
 } from '../../core/xtream/epg';
 import { CatalogueStore, inCategory } from '../../core/xtream/catalogue-store';
 import { TvGuide } from '../../core/xtream/tv-guide';
@@ -37,6 +39,8 @@ import { CategoryList } from '../../shared/category-list';
 import { CategoryToggle } from '../../shared/category-toggle';
 import { ClearHistory } from '../../shared/clear-history';
 import { FavouriteButton } from '../../shared/favourite-button';
+import { Icon } from '../../shared/icon';
+import { Theatre } from '../../shared/theatre';
 import { Clock } from '../../shared/clock';
 import { InView } from '../../shared/in-view';
 import { FAVOURITES, isSavedList, RECENT } from '../../shared/saved-lists';
@@ -51,6 +55,18 @@ const CATCHUP_LIST_HOURS = 24;
 const UPCOMING_HOURS = 12;
 /** Channels rendered at a time; more are added on scroll. */
 const CHANNEL_PAGE = 200;
+/** Pinned categories offered as chips beside the saved lists; the rest are in the drawer. */
+const PINNED_CHIPS = 4;
+/** How often the channel rows' "on now" is fetched again, and how far ahead. */
+const ROW_GUIDE_EVERY = 30 * 60 * 1000;
+const ROW_GUIDE_AHEAD = 3 * HOUR;
+
+/** What a channel row shows about the programme on now. */
+interface OnNow {
+  title: string;
+  progress: number;
+  left: string;
+}
 
 @Component({
   selector: 'app-live-page',
@@ -60,6 +76,7 @@ const CHANNEL_PAGE = 200;
     CategoryToggle,
     ClearHistory,
     FavouriteButton,
+    Icon,
     InView,
     VideoPlayer,
     DatePipe,
@@ -69,6 +86,8 @@ const CHANNEL_PAGE = 200;
   host: {
     '[class.playing]': '!!item()',
     '[class.show-guide]': "phonePanel() === 'guide'",
+    '[class.theatre]': 'theatre.on()',
+    '(document:keydown)': 'onKeydown($event)',
   },
 })
 export class LivePage {
@@ -81,6 +100,7 @@ export class LivePage {
   protected readonly clock = inject(Clock);
   protected readonly library = inject(LibraryStore);
   protected readonly fullscreen = inject(NativePlayback).fullscreen;
+  protected readonly theatre = inject(Theatre);
 
   /** Query params, bound through `withComponentInputBinding`. */
   readonly category = input<string>();
@@ -94,7 +114,8 @@ export class LivePage {
   protected readonly favouritesId = FAVOURITES.id;
   protected readonly recentId = RECENT.id;
 
-  protected readonly drawer = new CategoryDrawer();
+  /** Categories open as a drawer at every width, so the player gets their column. */
+  protected readonly drawer = new CategoryDrawer({ always: true });
   /**
    * On phones, what the space under the player shows. Back to the channels
    * whenever nothing plays, since the switch is only shown with a channel.
@@ -111,6 +132,23 @@ export class LivePage {
   protected readonly categoryLabel = computed(() =>
     categoryLabel(this.category(), this.extras, this.categories.value()),
   );
+  /** The first pinned categories, as chips after the saved lists. */
+  protected readonly pinnedChips = computed(() => {
+    const byId = new Map(this.categories.value().map((c) => [c.category_id, c]));
+    return this.library
+      .categoryPrefs('live')
+      .pinned.flatMap((id) => byId.get(id) ?? [])
+      .slice(0, PINNED_CHIPS);
+  });
+  /** The drawer button names the category only when no chip shows it. */
+  protected readonly drawerLabel = computed(() => {
+    const category = this.category();
+    const inChips =
+      category === undefined ||
+      isSavedList(category) ||
+      this.pinnedChips().some((c) => c.category_id === category);
+    return inChips ? 'Categories' : this.categoryLabel();
+  });
   private readonly listed = computed(() => {
     const streams = this.streams.value();
     const category = this.category();
@@ -140,6 +178,46 @@ export class LivePage {
     this.visibleStreams().slice(0, this.channelLimit()),
   );
   protected readonly channelPage = CHANNEL_PAGE;
+  /**
+   * What is on now on the listed channels, from the full guide only: short
+   * EPG would cost a request per channel. Fetched again every half hour.
+   */
+  private readonly rowGuide = resource({
+    params: () => ({
+      streams: this.shownStreams(),
+      slot: Math.floor(this.clock.now().getTime() / ROW_GUIDE_EVERY),
+      version: this.tvGuide.version(),
+    }),
+    loader: ({ params: { streams }, abortSignal }) => {
+      const now = new Date();
+      return this.tvGuide.programmes(
+        streams,
+        now,
+        new Date(now.getTime() + ROW_GUIDE_AHEAD),
+        abortSignal,
+        { shortEpg: false },
+      );
+    },
+  });
+  protected readonly onNow = computed(() => {
+    const now = this.clock.now();
+    const result = new Map<string, OnNow>();
+    if (!this.rowGuide.hasValue()) {
+      return result;
+    }
+    for (const [id, list] of this.rowGuide.value()) {
+      const current = list.find((p) => isAiring(p, now));
+      if (current) {
+        result.set(id, {
+          title: current.title,
+          progress: progress(current, now),
+          left: timeLeft(current, now, true),
+        });
+      }
+    }
+    return result;
+  });
+
   /** From all channels, so the one playing stays known while another category is browsed. */
   protected readonly selected = computed(
     () => {
@@ -271,6 +349,15 @@ export class LivePage {
     };
   });
 
+  /** The programme on now, for the line under the player. */
+  protected readonly current = computed(
+    () => nowAndNext(this.programmes(), this.clock.now()).current,
+  );
+  protected readonly currentLeft = computed(() => {
+    const current = this.current();
+    return current && timeLeft(current, this.clock.now());
+  });
+
   private readonly epgList = viewChild<ElementRef<HTMLElement>>('epgList');
 
   protected readonly isAiring = (p: Programme) => isAiring(p, this.clock.now());
@@ -283,6 +370,8 @@ export class LivePage {
     this.recording()?.start.getTime() === p.start.getTime();
 
   constructor() {
+    // Theatre mode belongs to this page; other pages get the rail back.
+    inject(DestroyRef).onDestroy(() => this.theatre.on.set(false));
     // Bring what is on (or the recording being watched) into view, past the archive above it.
     // Not on every clock tick, so reading ahead is not interrupted.
     afterRenderEffect(() => {
@@ -300,6 +389,19 @@ export class LivePage {
         list.scrollTop += current.getBoundingClientRect().top - list.getBoundingClientRect().top;
       }
     });
+  }
+
+  /** T toggles theatre mode and Escape leaves it, unless typing in a box. */
+  protected onKeydown(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (event.ctrlKey || event.metaKey || event.altKey || target?.closest('input, textarea')) {
+      return;
+    }
+    if ((event.key === 't' || event.key === 'T') && this.item()) {
+      this.theatre.toggle();
+    } else if (event.key === 'Escape' && this.theatre.on() && !this.drawer.open()) {
+      this.theatre.on.set(false);
+    }
   }
 
   protected selectCategory(categoryId: string | null): void {
