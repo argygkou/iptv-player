@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { LastCategory } from '../../core/library/last-category';
 import { LibraryStore } from '../../core/library/library-store';
 import { LibraryItem, watchedFraction } from '../../core/library/library.models';
 import { CatalogueStore, inCategory } from '../../core/xtream/catalogue-store';
@@ -97,7 +98,8 @@ export class MoviesPage {
   private readonly router = inject(Router);
   private readonly library = inject(LibraryStore);
 
-  readonly category = input<string>();
+  readonly categoryParam = input<string | undefined>(undefined, { alias: 'category' });
+  private readonly lastCategory = inject(LastCategory);
   protected readonly search = signal('');
   protected readonly extras = [FAVOURITES, CONTINUE];
 
@@ -106,6 +108,10 @@ export class MoviesPage {
     categoryPath(this.category(), this.extras, this.categories.value() ?? [], 'All movies'),
   );
   protected readonly categories = this.catalogue.movieCategories.load();
+  /** The category in the link, else the one used last; none is All. */
+  protected readonly category = computed(
+    () => this.categoryParam() ?? this.lastCategory.get('movie', this.categories.value() ?? []),
+  );
   protected readonly movies = this.catalogue.movies.load();
   protected readonly lists = [this.categories, this.movies];
   /** What "Continue watching" holds, when that list is selected. */
@@ -163,6 +169,7 @@ export class MoviesPage {
   );
 
   protected selectCategory(categoryId: string | null): void {
+    this.lastCategory.set('movie', categoryId);
     void this.router.navigate([], { queryParams: { category: categoryId } });
   }
 

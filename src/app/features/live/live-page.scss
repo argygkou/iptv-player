@@ -11,6 +11,15 @@
   border-right: 1px solid var(--border);
 }
 
+// Search covers every category, so results say which one they are in.
+.channels .in {
+  overflow: hidden;
+  color: var(--accent);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .channels ul {
   list-style: none;
   margin: 0;
@@ -254,20 +263,22 @@ app-video-player,
 
 // Theatre mode: the channel column steps aside (the shell hides its rail),
 // and the player fills the window with the title under it.
-:host(.theatre) {
-  grid-template-columns: minmax(0, 1fr);
+@media (min-width: 600px) {
+  :host(.theatre) {
+    grid-template-columns: minmax(0, 1fr);
 
-  .channels {
-    display: none;
-  }
+    .channels {
+      display: none;
+    }
 
-  app-video-player,
-  .idle {
-    width: min(100%, calc((100vh - 7rem) * 16 / 9));
-  }
+    app-video-player,
+    .idle {
+      width: min(100%, calc((100vh - 7rem) * 16 / 9));
+    }
 
-  .epg {
-    display: none;
+    .epg {
+      display: none;
+    }
   }
 }
 

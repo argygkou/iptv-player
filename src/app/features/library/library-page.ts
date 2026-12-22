@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { LibraryStore } from '../../core/library/library-store';
 import { LibraryItem, Watched, watchedFraction } from '../../core/library/library.models';
 import { ClearHistory } from '../../shared/clear-history';
-import { FAVOURITES, RECENT } from '../../shared/saved-lists';
+import { FAVOURITES } from '../../shared/saved-lists';
 
 /** Where an item opens: its detail page, or the channel on the Live TV page. */
 export interface Destination {
@@ -12,12 +12,16 @@ export interface Destination {
   queryParams?: Record<string, string>;
 }
 
-/** `fromHistory` resumes movies, and opens channels in the recent list rather than the favourites. */
+/**
+ * `fromHistory` resumes movies, and opens channels in their own category
+ * rather than the favourites.
+ */
 export function destination(item: LibraryItem, fromHistory = false): Destination {
   switch (item.kind) {
     case 'live': {
-      const category = fromHistory ? RECENT.id : FAVOURITES.id;
-      return { link: ['/live'], queryParams: { category, channel: item.id } };
+      return fromHistory
+        ? { link: ['/live'], queryParams: { channel: item.id } }
+        : { link: ['/live'], queryParams: { category: FAVOURITES.id, channel: item.id } };
     }
     case 'movie':
       return { link: ['/movies', item.id], queryParams: fromHistory ? { play: '' } : undefined };

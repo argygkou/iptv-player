@@ -4,6 +4,7 @@
   kind="live"
   [class.open]="drawer.open()"
   [extras]="extras"
+  [showAll]="false"
   [categories]="categories.value()"
   [selected]="category() ?? null"
   (selectedChange)="selectCategory($event); drawer.hide(toggle)"
@@ -66,6 +67,9 @@
                 <span class="left">{{ now.left }}</span>
               }
             </span>
+            @if (search()) {
+              <span class="in">{{ categoryNames().get(categoryId(stream)) }}</span>
+            }
             @if (onNow().get(channelId(stream)); as now) {
               <span class="on-now">{{ now.title }}</span>
               <span class="bar" aria-hidden="true"

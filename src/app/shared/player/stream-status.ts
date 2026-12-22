@@ -63,8 +63,8 @@ import { describeFailure, StreamState } from './stream-retry';
       pointer-events: auto;
 
       p {
+        min-width: 0;
         margin: 0;
-        white-space: nowrap;
       }
     }
     .count {

@@ -74,9 +74,11 @@ interface ShownGroup extends CategoryGroup {
       <ng-content />
     </div>
     <ul>
-      <li class="row" [class.active]="selected() === null">
-        <button type="button" class="pick" (click)="selectedChange.emit(null)">All</button>
-      </li>
+      @if (showAll()) {
+        <li class="row" [class.active]="selected() === null">
+          <button type="button" class="pick" (click)="selectedChange.emit(null)">All</button>
+        </li>
+      }
       @for (extra of extras(); track extra.id) {
         <li class="row" [class.active]="selected() === extra.id">
           <button type="button" class="pick" (click)="selectedChange.emit(extra.id)">
@@ -394,6 +396,8 @@ export class CategoryList {
   readonly kind = input.required<StreamKind>();
   readonly categories = input.required<readonly Category[]>();
   readonly extras = input<ExtraCategory[]>([]);
+  /** Whether the list starts with All; Live TV and the guide always show one category. */
+  readonly showAll = input(true);
   readonly selected = input<string | null>(null);
   readonly selectedChange = output<string | null>();
 

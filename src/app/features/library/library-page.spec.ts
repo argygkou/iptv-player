@@ -15,7 +15,7 @@ describe('destination', () => {
       link: ['/live'],
       queryParams: { category: 'favourites', channel: '5' },
     });
-    expect(destination(item('live'), true).queryParams?.['category']).toBe('recent');
+    expect(destination(item('live'), true).queryParams?.['category']).toBeUndefined();
   });
 
   it('resumes movies from the history and episodes on their series page', () => {

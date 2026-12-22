@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { LastCategory } from '../../core/library/last-category';
 import { LibraryStore } from '../../core/library/library-store';
 import { watchedFraction } from '../../core/library/library.models';
 import { CatalogueStore, inCategory } from '../../core/xtream/catalogue-store';
@@ -97,7 +98,8 @@ export class SeriesPage {
   private readonly router = inject(Router);
   private readonly library = inject(LibraryStore);
 
-  readonly category = input<string>();
+  readonly categoryParam = input<string | undefined>(undefined, { alias: 'category' });
+  private readonly lastCategory = inject(LastCategory);
   protected readonly search = signal('');
   protected readonly extras = [FAVOURITES, CONTINUE];
 
@@ -106,6 +108,10 @@ export class SeriesPage {
     categoryPath(this.category(), this.extras, this.categories.value() ?? [], 'All series'),
   );
   protected readonly categories = this.catalogue.seriesCategories.load();
+  /** The category in the link, else the one used last; none is All. */
+  protected readonly category = computed(
+    () => this.categoryParam() ?? this.lastCategory.get('series', this.categories.value() ?? []),
+  );
   protected readonly series = this.catalogue.series.load();
   protected readonly lists = [this.categories, this.series];
   /** What "Continue watching" holds, when that list is selected. */
@@ -175,6 +181,7 @@ export class SeriesPage {
   );
 
   protected selectCategory(categoryId: string | null): void {
+    this.lastCategory.set('series', categoryId);
     void this.router.navigate([], { queryParams: { category: categoryId } });
   }
 }
