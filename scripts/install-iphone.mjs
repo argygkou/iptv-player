@@ -1,6 +1,7 @@
 // Builds the iPhone app and installs it on a paired iPhone, signed with the
 // Apple ID that Xcode is signed in to. With a free Apple ID the app stops
-// opening after 7 days; running this again renews it and keeps its data.
+// opening after 7 days; running this again after that renews it and keeps its
+// data. Before that, Xcode signs with the same profile and the date stays.
 //
 //   npm run ios:install                  the only paired iPhone
 //   npm run ios:install -- "My iPhone"   one of several, by name
@@ -49,6 +50,9 @@ function findTeam() {
   return [...teams][0];
 }
 
+/** iOS names phones with a curly apostrophe ("Anna’s iPhone"), which is hard to type. */
+const plain = (name) => name?.replaceAll('’', "'");
+
 function findIphone(name) {
   const dir = mkdtempSync(join(tmpdir(), 'iphone-'));
   try {
@@ -58,10 +62,12 @@ function findIphone(name) {
       .result.devices.filter(
         (device) =>
           device.hardwareProperties?.deviceType === 'iPhone' &&
+          // Simulators are listed as paired iPhones too.
+          device.hardwareProperties.reality === 'physical' &&
           device.connectionProperties?.pairingState === 'paired',
       )
       .map((device) => ({ id: device.identifier, name: device.deviceProperties?.name }));
-    const matching = name ? paired.filter((device) => device.name === name) : paired;
+    const matching = name ? paired.filter((device) => plain(device.name) === plain(name)) : paired;
     if (matching.length !== 1) {
       const names = paired.map((device) => `"${device.name}"`).join(', ') || 'none';
       throw new Error(`Name one paired iPhone: npm run ios:install -- "<name>". Paired: ${names}.`);
@@ -101,7 +107,8 @@ function main() {
   }
   const path = join(output, ipa);
   run('xcrun', ['devicectl', 'device', 'install', 'app', '--device', iphone.id, path]);
-  console.log(`Installed on ${iphone.name}. It opens until ${expiry(path).toLocaleString()}.`);
+  const until = expiry(path).toLocaleString();
+  console.log(`Installed on ${iphone.name}. It opens until ${until}; run this again after that.`);
 }
 
 try {

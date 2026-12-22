@@ -190,7 +190,8 @@ npm run ios:install
 
 This generates the Xcode project, builds, signs and installs the app. The first time, trust the developer on the phone
 under **Settings > General > VPN & Device Management**. With a free Apple ID the app stops opening after 7 days; the
-command prints when, and running it again renews it without losing the app's data.
+command prints when, and running it again after that renews it without losing the app's data. Running it earlier installs
+a new build but keeps the date, because Xcode reuses its signing profile.
 
 [AetherEngine](https://github.com/superuser404notfound/AetherEngine) (LGPL-3.0) plays the video, in a view behind the
 page (`src-tauri/ios/Player`).
