@@ -8,8 +8,9 @@ import AVKit
 import AetherEngine
 import Combine
 
+// AVKit calls its delegate on the main thread without saying so in the types.
 @MainActor
-final class PictureInPicture: NSObject, AVPictureInPictureControllerDelegate {
+final class PictureInPicture: NSObject, @preconcurrency AVPictureInPictureControllerDelegate {
   private let engine: AetherEngine
   /// Called when `possible` or `active` changes.
   private let changed: () -> Void
