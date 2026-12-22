@@ -1,6 +1,8 @@
 import { computed, inject, Service, signal } from '@angular/core';
 
+import { isCategoryHidden } from '../../shared/category-groups';
 import { SessionStore } from '../session/session-store';
+import { LibraryStore } from './library-store';
 import { isSavedList, RECENT } from '../../shared/saved-lists';
 import { Category, StreamKind } from '../xtream/xtream.models';
 
@@ -23,21 +25,28 @@ function read(): Saved {
 @Service()
 export class LastCategory {
   private readonly session = inject(SessionStore);
+  private readonly library = inject(LibraryStore);
   private readonly saved = signal(read());
   private readonly account = computed(
     () => this.session.profile()?.id ?? this.session.account()?.user_info.username ?? '',
   );
 
   /**
-   * The saved category, if it is still in `categories` (or a saved list such
-   * as the favourites): providers rename and drop categories.
+   * The saved category, if it is still in `categories` and not hidden (or a
+   * saved list such as the favourites): providers rename and drop categories.
    */
   get(kind: StreamKind, categories: readonly Category[]): string | undefined {
     const id = this.saved()[this.account()]?.[kind];
-    return id &&
-      ((isSavedList(id) && id !== RECENT.id) || categories.some((c) => c.category_id === id))
-      ? id
-      : undefined;
+    if (!id) {
+      return undefined;
+    }
+    if (isSavedList(id)) {
+      return id === RECENT.id ? undefined : id;
+    }
+    // Not one the user has hidden since.
+    const prefs = this.library.categoryPrefs(kind);
+    const category = categories.find((c) => c.category_id === id);
+    return category && !isCategoryHidden(category, prefs) ? id : undefined;
   }
 
   /** `null` forgets it, for pages where no category means All. */

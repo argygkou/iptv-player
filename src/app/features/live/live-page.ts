@@ -146,13 +146,15 @@ export class LivePage {
    * used last, the favourites, else the first. There is no "All": a panel
    * can have thousands of channels.
    */
-  protected readonly category = computed(
-    () =>
-      this.categoryParam() ??
-      this.channelCategory() ??
-      this.lastCategory.get('live', this.categories.value() ?? []) ??
-      (this.library.favouritesOf('live').length ? FAVOURITES.id : undefined) ??
-      firstCategory(this.categories.value() ?? [], this.library.categoryPrefs('live')),
+  protected readonly category = computed(() =>
+    // Nothing until the categories load, so no list shows and jumps away.
+    this.categories.isLoading()
+      ? this.categoryParam()
+      : (this.categoryParam() ??
+        this.channelCategory() ??
+        this.lastCategory.get('live', this.categories.value() ?? []) ??
+        (this.library.favouritesOf('live').length ? FAVOURITES.id : undefined) ??
+        firstCategory(this.categories.value() ?? [], this.library.categoryPrefs('live'))),
   );
   /** A channel opened without a category (from My List) shows its own. */
   private readonly channelCategory = computed(() => {
@@ -181,6 +183,9 @@ export class LivePage {
     const category = this.category();
     if (category === FAVOURITES.id) {
       return pick(streams, this.library.favouritesOf('live'));
+    }
+    if (category === undefined) {
+      return [];
     }
     return inCategory(streams, isSavedList(category) ? undefined : category);
   });
