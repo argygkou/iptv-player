@@ -10,6 +10,7 @@
 
 import AetherEngine
 import Combine
+import MediaPlayer
 import UIKit
 import WebKit
 
@@ -50,7 +51,7 @@ private struct Bounds: Decodable {
 }
 
 private struct Message: Decodable {
-  /// open, bounds, play, pause, seek, audio, subtitle or stop.
+  /// open, bounds, info, artwork, play, pause, seek, audio, subtitle, pip or stop.
   let type: String
   let url: String?
   let generation: UInt64?
@@ -61,6 +62,11 @@ private struct Message: Decodable {
   let position: Double?
   /// A track id for `audio` and `subtitle`; nil turns subtitles off.
   let id: Int?
+  /// For `info`: what the lock screen says is playing.
+  let title: String?
+  let subtitle: String?
+  /// For `artwork`: an image file in base64; nil when there is none.
+  let image: Data?
 }
 
 private struct Track: Encodable, Equatable {
@@ -81,6 +87,9 @@ private struct State: Encodable, Equatable {
   var audioId: Int?
   var subtitles: [Track] = []
   var subtitleId: Int?
+  /// Whether the Picture in Picture window can open, and whether it is open.
+  var canPip = false
+  var pip = false
 }
 
 private struct Failure: Encodable {
@@ -137,11 +146,20 @@ final class PlayerHost {
   private var lastTick = Date.distantPast
   private var cues: [SubtitleCue] = []
   private var cue = ""
+  private var pip: PictureInPicture?
+  /// What the lock screen shows; the engine forgets it with every stop.
+  private var nowPlaying: [String: Any] = [:]
 
   private init(webview: WKWebView, container: UIView, emit: @escaping PlayerEmit) throws {
     engine = try AetherEngine()
     // There is no AVPlayerViewController to activate the audio session.
     engine.nativeAudioSessionActivationEnabled = true
+    // The engine publishes to the lock screen and Control Center and answers
+    // their buttons, on each of the ways it can play a stream.
+    engine.ownsVideoNowPlayingSession = true
+    engine.ownsVideoNowPlayingCommands = true
+    engine.ownsSoftwareNowPlaying = true
+    engine.ownsAudioNowPlaying = true
     self.webview = webview
     self.emit = emit
 
@@ -161,6 +179,7 @@ final class PlayerHost {
     clip.addSubview(surface)
     container.insertSubview(clip, belowSubview: webview)
     engine.bind(view: surface)
+    pip = PictureInPicture(engine: engine) { [weak self] in self?.pipChanged() }
     observe()
   }
 
@@ -184,8 +203,15 @@ final class PlayerHost {
       if let bounds = message.bounds {
         place(bounds)
       }
+    case "info":
+      nowPlaying[MPMediaItemPropertyTitle] = message.title
+      nowPlaying[MPMediaItemPropertyArtist] = message.subtitle
+      engine.setNowPlayingInfo(nowPlaying)
+    case "artwork":
+      nowPlaying[MPMediaItemPropertyArtwork] = message.image.flatMap(artwork)
+      engine.setNowPlayingInfo(nowPlaying)
     case "play":
-      engine.play()
+      play()
     case "pause":
       engine.pause()
     case "seek":
@@ -202,6 +228,8 @@ final class PlayerHost {
       } else {
         engine.clearSubtitle()
       }
+    case "pip":
+      pip?.toggle()
     case "stop":
       stop()
     default:
@@ -213,7 +241,9 @@ final class PlayerHost {
     // Ends the previous stream first, so none of its late errors or retune
     // requests can be taken for this one's.
     active = false
+    pip?.close()
     engine.stop(resetDisplayCriteria: false, finalTeardown: false)
+    engine.setNowPlayingInfo(nowPlaying)
     active = true
     failed = false
     self.live = live
@@ -231,9 +261,30 @@ final class PlayerHost {
     }
   }
 
+  private func play() {
+    // iOS lets go of a video that stays paused in the background, so playing
+    // it again opens the stream anew, where it was.
+    guard engine.needsForegroundVideoRestore else {
+      engine.play()
+      return
+    }
+    let generation = state.generation
+    Task {
+      do {
+        try await engine.reloadAtCurrentPosition()
+        guard active, state.generation == generation else { return }
+        engine.play()
+      } catch {
+        guard state.generation == generation, !(error is CancellationError) else { return }
+        fail("\(error)")
+      }
+    }
+  }
+
   private func stop() {
     active = false
     clip.isHidden = true
+    pip?.close()
     engine.stop()
     cues = []
     setCue("")
@@ -337,9 +388,19 @@ final class PlayerHost {
       MainActor.assumeIsolated {
         guard let self else { return }
         self.state.canSeek = self.engine.canSeek
+        if self.active, phase == .playing {
+          self.pip?.refresh()
+        }
         self.publish()
       }
     }
+    publish()
+  }
+
+  private func pipChanged() {
+    guard let pip else { return }
+    state.canPip = pip.possible
+    state.pip = pip.active
     publish()
   }
 
@@ -397,6 +458,12 @@ final class PlayerHost {
     else { return }
     json.withCString { emit($0) }
   }
+}
+
+/// Decoded here, as MediaPlayer asks for the picture on a thread of its own.
+private func artwork(_ data: Data) -> MPMediaItemArtwork? {
+  guard let image = UIImage(data: data)?.preparingForDisplay() else { return nil }
+  return MPMediaItemArtwork(boundsSize: image.size) { @Sendable _ in image }
 }
 
 /// "English · AC3 5.1", or the track's own title when it has one.

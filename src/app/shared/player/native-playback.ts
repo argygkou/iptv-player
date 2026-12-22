@@ -35,21 +35,30 @@ export interface PlayerState {
   subtitles: PlayerTrack[];
   /** `null` when subtitles are off. */
   subtitleId: number | null;
+  /** Whether the Picture in Picture window can open. */
+  canPip: boolean;
+  /** Whether the picture is in that window. */
+  pip: boolean;
 }
 
 /** What the touch controls ask of the iOS player. */
 export type PlayerControl =
-  | { action: 'play' | 'pause' }
+  | { action: 'play' | 'pause' | 'pip' }
   | { action: 'seek'; position: number }
   | { action: 'audio'; id: number }
   | { action: 'subtitle'; id: number | null };
 
-/** What mpv shows about the stream, as the page is out of sight in fullscreen. */
+/**
+ * What to show about the stream where the page is out of sight: mpv's
+ * controller in fullscreen, and the lock screen and Control Center on iOS.
+ */
 export interface PlayerInfo {
-  /** For the title on mpv's controller. */
+  /** For the title on mpv's controller and the lock screen. */
   title: string;
   /** For the banner shown on entering fullscreen and on `i`; may span lines. */
   details: string;
+  /** The URL of a logo or poster, for the lock screen. */
+  artwork?: string;
 }
 
 /**
@@ -132,8 +141,8 @@ export class NativePlayback {
     });
   }
 
-  setInfo({ title, details }: PlayerInfo): Promise<void> {
-    return this.enqueue(() => invoke('player_set_info', { title, details }));
+  setInfo({ title, details, artwork }: PlayerInfo): Promise<void> {
+    return this.enqueue(() => invoke('player_set_info', { title, details, artwork }));
   }
 
   /** Where the current file is; `null` when nothing is playing. */

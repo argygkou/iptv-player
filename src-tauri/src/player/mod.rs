@@ -523,6 +523,15 @@ pub fn player_available(player: State<'_, Player>) -> bool {
     player.library.is_some()
 }
 
+/// The line under the title on the lock screen: the first of the banner's lines
+/// that the title does not already start with.
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+fn subtitle<'a>(title: &str, details: &'a str) -> Option<&'a str> {
+    details
+        .lines()
+        .find(|line| !line.is_empty() && !title.starts_with(line))
+}
+
 /// What the page's controls ask of the player.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "action", rename_all = "lowercase")]
@@ -540,6 +549,8 @@ pub enum Control {
     Subtitle {
         id: Option<i64>,
     },
+    /// Opens or closes the Picture in Picture window.
+    Pip,
 }
 
 impl Control {
@@ -553,6 +564,7 @@ impl Control {
             Control::Seek { position } => json!({ "type": "seek", "position": position }),
             Control::Audio { id } => json!({ "type": "audio", "id": id }),
             Control::Subtitle { id } => json!({ "type": "subtitle", "id": id }),
+            Control::Pip => json!({ "type": "pip" }),
         }
     }
 }
@@ -720,14 +732,18 @@ pub fn player_set_bounds(_player: State<'_, Player>, bounds: Bounds) -> AppResul
     Ok(())
 }
 
-/// The page shows the title and the guide itself on iOS.
+/// What the lock screen and Control Center say is playing. `artwork` is the
+/// URL of a logo or poster.
 #[cfg(target_os = "ios")]
 #[tauri::command]
 pub fn player_set_info(
+    app: AppHandle,
     _player: State<'_, Player>,
-    _title: String,
-    _details: String,
+    title: String,
+    details: String,
+    artwork: Option<String>,
 ) -> AppResult<()> {
+    ios::set_info(&app, &title, &details, artwork);
     Ok(())
 }
 
@@ -807,7 +823,20 @@ mod tests {
             control(r#"{"action":"subtitle","id":null}"#),
             r#"{"id":null,"type":"subtitle"}"#
         );
+        assert_eq!(control(r#"{"action":"pip"}"#), r#"{"type":"pip"}"#);
         assert!(serde_json::from_str::<Control>(r#"{"action":"quit"}"#).is_err());
+    }
+
+    #[test]
+    fn the_lock_screen_does_not_repeat_the_title() {
+        let details = "News 24\nNow 10:00–11:00  Headlines\nNext 11:00–12:00  Weather";
+        assert_eq!(
+            subtitle("News 24: Headlines", details),
+            Some("Now 10:00–11:00  Headlines")
+        );
+        assert_eq!(subtitle("S2E3 · Secrets", "Dark"), Some("Dark"));
+        assert_eq!(subtitle("News 24", "News 24"), None);
+        assert_eq!(subtitle("A film", ""), None);
     }
 
     fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {

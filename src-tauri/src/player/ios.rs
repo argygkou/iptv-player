@@ -13,6 +13,7 @@ use std::ffi::{CStr, CString, c_char, c_void};
 use std::sync::atomic::{AtomicPtr, Ordering};
 use std::sync::{Mutex, OnceLock};
 
+use base64::Engine;
 use serde::Deserialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
@@ -38,6 +39,10 @@ static SESSION: Mutex<Session> = Mutex::new(Session {
     current: None,
     progress: None,
 });
+/// The URL of the picture on the lock screen, to fetch each only once.
+static ARTWORK: Mutex<Option<String>> = Mutex::new(None);
+/// The largest picture to fetch for the lock screen, in bytes.
+const MAX_ARTWORK: usize = 5 * 1024 * 1024;
 
 /// The stream that is open, to match events to it.
 struct Session {
@@ -202,6 +207,49 @@ pub fn command(message: Value) {
     {
         send(host, &message);
     }
+}
+
+/// Tells the lock screen what is playing. The picture follows when it is
+/// fetched: here rather than in Swift, as iOS refuses plain HTTP there.
+pub fn set_info(app: &AppHandle, title: &str, details: &str, artwork: Option<String>) {
+    command(serde_json::json!({
+        "type": "info",
+        "title": title,
+        "subtitle": super::subtitle(title, details),
+    }));
+    let artwork = artwork.filter(|url| url.starts_with("http://") || url.starts_with("https://"));
+    if *lock(&ARTWORK) == artwork {
+        return;
+    }
+    lock(&ARTWORK).clone_from(&artwork);
+    // Not the last stream's picture while this one's loads.
+    command(serde_json::json!({ "type": "artwork", "image": null }));
+    let Some(url) = artwork else { return };
+    let http = app.state::<std::sync::Arc<AppState>>().http.clone();
+    tauri::async_runtime::spawn(async move {
+        let Some(image) = fetch_artwork(&http, &url).await else {
+            log::info!("no picture for the lock screen");
+            return;
+        };
+        let current = lock(&ARTWORK);
+        if current.as_deref() == Some(url.as_str()) {
+            let image = base64::prelude::BASE64_STANDARD.encode(image);
+            command(serde_json::json!({ "type": "artwork", "image": image }));
+        }
+    });
+}
+
+async fn fetch_artwork(http: &reqwest::Client, url: &str) -> Option<Vec<u8>> {
+    let request = http.get(url).timeout(std::time::Duration::from_secs(20));
+    let mut response = request.send().await.ok()?.error_for_status().ok()?;
+    let mut image = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if image.len() + chunk.len() > MAX_ARTWORK {
+            return None;
+        }
+        image.extend_from_slice(&chunk);
+    }
+    Some(image)
 }
 
 pub fn progress() -> Option<Progress> {

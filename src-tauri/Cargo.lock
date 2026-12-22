@@ -1734,6 +1734,7 @@ name = "infinite-iptv"
 version = "0.5.0"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "dispatch2",
  "flate2",
  "futures-util",
