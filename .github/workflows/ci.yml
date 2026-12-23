@@ -72,10 +72,10 @@ jobs:
   macos:
     # Keychain storage and the native player have macOS-only code.
     name: macOS lint and test
-    runs-on: macos-latest
-    # GitHub's macOS arm64 runners are often short, and a job that gets no runner is cancelled after about 15
-    # minutes. Don't let that mark the whole run as failed; still check this job before merging.
-    continue-on-error: true
+    # Intel rather than macos-latest: GitHub's Apple Silicon runners are often short, and a job that gets no
+    # runner is cancelled after about 15 minutes. Lint and tests don't depend on the CPU. Releases still build on
+    # Apple Silicon, because Homebrew's libmpv there is arm64.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
