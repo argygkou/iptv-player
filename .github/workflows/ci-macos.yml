@@ -1,0 +1,63 @@
+name: CI macOS
+
+# Split from CI so that it only runs when the Rust side or its build inputs change. GitHub's macOS arm64 runners
+# are often short, and a job that gets no runner is cancelled after about 15 minutes and fails the run; when that
+# happens, re-run this workflow. Intel runners are no way out: Homebrew has no Intel bottles any more, so
+# `brew install mpv` builds from source for hours.
+on:
+  push:
+    branches: [main]
+    paths:
+      - src-tauri/**
+      - scripts/fetch-libmpv.mjs
+      - package.json
+      - package-lock.json
+      - .github/workflows/ci-macos.yml
+  pull_request:
+    paths:
+      - src-tauri/**
+      - scripts/fetch-libmpv.mjs
+      - package.json
+      - package-lock.json
+      - .github/workflows/ci-macos.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    # Keychain storage and the native player have macOS-only code.
+    name: macOS lint and test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: aarch64-apple-ios
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      # tauri-build checks that the bundled resources (libmpv, ModernZ) exist, even for clippy; the mpv tests
+      # also run against this libmpv.
+      - name: Bundle libmpv
+        run: |
+          brew install mpv
+          npm run fetch-libmpv
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+      # The iPhone player's Rust side (src/player/ios.rs) only builds for iOS.
+      - name: Clippy for iOS
+        working-directory: src-tauri
+        run: cargo clippy --target aarch64-apple-ios -- -D warnings
+      - working-directory: src-tauri
+        run: cargo test
