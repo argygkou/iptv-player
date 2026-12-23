@@ -3,8 +3,19 @@ name: Release
 on:
   push:
     branches: [main]
-  # Build an installer from any branch to try it out; nothing is published.
+  # With no tag, builds installers from the chosen branch to try out; nothing is published. With a tag, builds
+  # that release's code and uploads to its existing GitHub release, for example when the macOS job got no runner.
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and upload to (for example v0.7.0). Leave empty for a test build.
+        required: false
+        default: ''
+      platforms:
+        description: Which installers to build
+        type: choice
+        options: [all, windows, macos]
+        default: all
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -34,12 +45,12 @@ jobs:
   windows:
     name: Windows installer
     needs: release-please
-    if: ${{ always() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ always() && (needs.release-please.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.platforms != 'macos')) }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ needs.release-please.outputs.tag_name || github.ref }}
+          ref: ${{ needs.release-please.outputs.tag_name || inputs.tag || github.ref }}
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -60,8 +71,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          # Empty on a manual run, which only builds.
-          tagName: ${{ needs.release-please.outputs.tag_name }}
+          # Empty on a manual test build, which only builds.
+          tagName: ${{ needs.release-please.outputs.tag_name || inputs.tag }}
       - name: Check that libmpv is bundled
         shell: pwsh
         run: |
@@ -69,7 +80,7 @@ jobs:
           if (-not (Test-Path src-tauri/target/release/mpv/scripts/modernz.lua)) { throw 'ModernZ missing from the release build' }
       - name: Show player package sources
         run: cat src-tauri/lib/*.json
-      - if: github.event_name == 'workflow_dispatch'
+      - if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
         uses: actions/upload-artifact@v6
         with:
           name: infinite-iptv-windows
@@ -78,14 +89,14 @@ jobs:
   macos:
     name: macOS app
     # After the Windows job, because each job merges its entries into the release's latest.json and two at
-    # once would overwrite each other. Still runs if the Windows build failed.
+    # once would overwrite each other. Still runs if the Windows build failed or was skipped.
     needs: [release-please, windows]
-    if: ${{ always() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ always() && (needs.release-please.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.platforms != 'windows')) }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ needs.release-please.outputs.tag_name || github.ref }}
+          ref: ${{ needs.release-please.outputs.tag_name || inputs.tag || github.ref }}
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -114,7 +125,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ needs.release-please.outputs.tag_name }}
+          tagName: ${{ needs.release-please.outputs.tag_name || inputs.tag }}
           args: --target universal-apple-darwin
       - name: Check that libmpv is bundled
         run: |
@@ -124,7 +135,7 @@ jobs:
           codesign --verify --deep --strict "$app"
       - name: Show player package sources
         run: cat src-tauri/lib/*.json
-      - if: github.event_name == 'workflow_dispatch'
+      - if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
         uses: actions/upload-artifact@v6
         with:
           name: infinite-iptv-macos
