@@ -92,7 +92,10 @@ jobs:
     # once would overwrite each other. Still runs if the Windows build failed or was skipped.
     needs: [release-please, windows]
     if: ${{ always() && (needs.release-please.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.platforms != 'windows')) }}
-    runs-on: macos-latest
+    # Argyris's MacBook as a self-hosted runner, because GitHub's macOS arm64 runners are often short and cancel
+    # the job after 15 minutes. If the Mac is off, the job waits for it. Only this workflow uses the label, and it
+    # runs only on pushes to main and manual runs, which forks can't trigger.
+    runs-on: [self-hosted, macOS, ARM64, infinite-iptv-mac]
     steps:
       - uses: actions/checkout@v6
         with:
